@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, useUi } from '../lib/ui';
 import { GiftEditor } from './GiftEditor';
-import { AvatarPicker, AvatarValue } from './AvatarPicker';
+import { AvatarPicker, AvatarValue, useTakenAvatars } from './AvatarPicker';
 import { Confetti } from './Fireworks';
 import { GiftDraft, newDraft, errorText, fetchMyAccount, saveAvatar, saveGiftList, fetchMyGifts, FamilyMember, fetchFamily, claimFamilyMember } from '../lib/data';
 import { supabase, MAX_ELF_NAME, isConfigured } from '../lib/supabase';
@@ -17,7 +17,7 @@ type NameState = 'idle' | 'checking' | 'free' | 'taken' | 'error';
 
 export function RegistrationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useUi();
-  const { session, refreshAccount } = useAuth();
+  const { session, account, refreshAccount } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -27,6 +27,9 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
   const [elfName, setElfName] = useState('');
   const [nameState, setNameState] = useState<NameState>('idle');
   const [avatar, setAvatar] = useState<AvatarValue>(null);
+  const { taken: takenAll, reload: reloadTaken } = useTakenAvatars();
+  // ja konts jau izveidots (atkārtots mēģinājums), savs avatārs nav "aizņemts"
+  const taken = takenAll ? takenAll.filter((t) => t !== account?.avatar_url) : null;
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,7 +82,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
   };
 
   const step1Valid = !!member && drafts.some((d) => d.title.trim() !== '');
-  const step2Valid = cleanElfName(elfName) !== '' && nameState === 'free' && !!avatar;
+  const step2Valid = cleanElfName(elfName) !== '' && nameState === 'free' && !!avatar && !taken?.includes(avatar);
 
   const goStep2 = () => {
     setError('');
@@ -92,7 +95,8 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
     if (!cleanElfName(elfName)) return setError('Izdomā rūķa vārdu.');
     if (nameState === 'taken') return setError('Šāds rūķa vārds jau ir aizņemts. Izdomā citu!');
     if (nameState !== 'free') return setError('Pagaidi, pārbaudām rūķa vārdu…');
-    if (!avatar) return setError('Pievieno rūķa bildi vai izvēlies kādu no gatavajiem rūķiem.');
+    if (!avatar) return setError('Izvēlies savu rūķi no gatavajiem avatāriem.');
+    if (taken?.includes(avatar)) return setError('Šo rūķi jau kāds izvēlējās. Izvēlies citu!');
     setStep(3);
   };
 
@@ -146,8 +150,17 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       }
       await supabase.rpc('save_my_password', { p_password: password });
       if (avatar) {
-        setProgress('Augšupielādējam rūķa bildi…');
-        await saveAvatar(acc.elf_id, avatar.kind === 'preset' ? avatar.id : avatar.blob);
+        setProgress('Saglabājam rūķa avatāru…');
+        try {
+          await saveAvatar(acc.elf_id, avatar);
+        } catch (e) {
+          if (/elves_avatar_unique|23505/.test(((e as Error)?.message || '') + ((e as { code?: string })?.code || ''))) {
+            setAvatar(null);
+            void reloadTaken();
+            setStep(2);
+          }
+          throw e;
+        }
       }
       setProgress('Saglabājam vēlmes…');
       const existing = await fetchMyGifts(uid!);
@@ -232,8 +245,8 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
         {step === 2 && (
           <div className="reg-step">
             <p className="lead-sm">
-              Katrs KokoTeam dalībnieks ir arī slepenais rūķis. Izdomā savu rūķa vārdu un pievieno rūķa bildi. Ar šo vārdu un bildi tu parādīsies
-              pie dāvanām, kuras apņemsies sagādāt.
+              Katrs KokoTeam dalībnieks ir arī slepenais rūķis. Izdomā rūķa vārdu un izvēlies rūķa avatāru. Ar tiem tu parādīsies pie dāvanām,
+              kuras apņemsies sagādāt.
             </p>
             <label className="field">
               <span className="field-label">Rūķa vārds</span>
@@ -246,6 +259,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
                 autoComplete="off"
                 data-autofocus
               />
+              <span className="hint">Izdomā vārdu, kas tevi nenodod (bez sava vārda, iesaukas vai dzimšanas gada).</span>
               <span id="elf-name-state" className="field-row">
                 <span className={'name-state ' + nameState}>
                   {nameState === 'checking' && 'Pārbaudām…'}
@@ -259,8 +273,8 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
               </span>
             </label>
             <div className="field">
-              <span className="field-label">Rūķa bilde</span>
-              <AvatarPicker value={avatar} onChange={setAvatar} />
+              <span className="field-label">Rūķa avatārs</span>
+              <AvatarPicker value={avatar} onChange={setAvatar} taken={taken} />
             </div>
           </div>
         )}

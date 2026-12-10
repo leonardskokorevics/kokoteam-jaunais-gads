@@ -1,125 +1,91 @@
-import { useCallback, useRef, useState } from 'react';
-import Cropper from 'react-easy-crop';
-import { cropToWebp, PixelCrop, readAsDataUrl, resizeToWebp } from '../lib/image';
-import { PRESET_IDS, ElfAvatar } from './ElfAvatar';
-import { useUi } from '../lib/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { PRESET_IDS, PRESET_NAMES, ElfAvatar } from './ElfAvatar';
+import { supabase, isConfigured } from '../lib/supabase';
+import { fetchTakenAvatars } from '../lib/data';
 
-export type AvatarValue = { kind: 'preset'; id: string } | { kind: 'blob'; blob: Blob; preview: string } | null;
+/** Izvēlētais gatavais avatārs ("preset:N") vai nekas. */
+export type AvatarValue = string | null;
 
-/** Rūķa bilde: augšupielāde ar apaļu apgriešanu vai viens no 6 gataviem rūķiem. */
-export function AvatarPicker({ value, onChange, current }: { value: AvatarValue; onChange: (v: AvatarValue) => void; current?: string | null }) {
-  const { toast } = useUi();
-  const input = useRef<HTMLInputElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [area, setArea] = useState<PixelCrop | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const onFile = async (f: File) => {
-    if (!f.type.startsWith('image/')) {
-      toast('Lūdzu, izvēlies bildi.', 'error');
-      return;
-    }
+/** Aizņemtie avatāri (atjaunojas reāllaikā). */
+export function useTakenAvatars() {
+  const [taken, setTaken] = useState<string[] | null>(null);
+  const reload = useCallback(async () => {
+    if (!isConfigured) return setTaken([]);
     try {
-      // vispirms samazinām, lai apgriešana būtu ātra arī lēnā telefonā
-      const small = await resizeToWebp(f, 1400, 0.9);
-      setSrc(await readAsDataUrl(small));
-      setZoom(1);
-      setCrop({ x: 0, y: 0 });
+      setTaken(await fetchTakenAvatars());
     } catch {
-      toast('Neizdevās nolasīt bildi. Pamēģini citu.', 'error');
+      setTaken((t) => t || []);
     }
-  };
+  }, []);
+  useEffect(() => {
+    void reload();
+    if (!isConfigured) return;
+    const ch = supabase
+      .channel('avatars-' + Math.random().toString(36).slice(2))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'elves' }, () => void reload())
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(ch);
+    };
+  }, [reload]);
+  return { taken, reload };
+}
 
-  const onCropComplete = useCallback((_: unknown, px: PixelCrop) => setArea(px), []);
+function Lock() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="preset-lock">
+      <rect x="5" y="10" width="14" height="11" rx="2.5" fill="#f5c451" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#f5c451" strokeWidth="2.6" fill="none" />
+      <circle cx="12" cy="15" r="1.8" fill="#2b1d05" />
+    </svg>
+  );
+}
 
-  const applyCrop = async () => {
-    if (!src || !area) return;
-    setBusy(true);
-    try {
-      const blob = await cropToWebp(src, area, 400);
-      if (value?.kind === 'blob') URL.revokeObjectURL(value.preview);
-      onChange({ kind: 'blob', blob, preview: URL.createObjectURL(blob) });
-      setSrc(null);
-    } catch {
-      toast('Neizdevās apgriezt bildi.', 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const shown = value?.kind === 'blob' ? value.preview : value?.kind === 'preset' ? value.id : current || null;
-
+/** Rūķa avatārs: tikai viens no 10 gatavajiem rūķiem. Aizņemtie — pelēki ar slēdzenīti. */
+export function AvatarPicker({
+  value,
+  onChange,
+  current,
+  taken,
+}: {
+  value: AvatarValue;
+  onChange: (v: AvatarValue) => void;
+  /** pašreizējais (savs) avatārs — to drīkst paturēt */
+  current?: string | null;
+  taken: string[] | null;
+}) {
+  const shown = value || current || null;
   return (
     <div className="avatar-picker">
-      {src ? (
-        <div className="crop-box">
-          <div className="crop-area">
-            <Cropper
-              image={src}
-              crop={crop}
-              zoom={zoom}
-              aspect={1}
-              cropShape="round"
-              showGrid={false}
-              onCropChange={setCrop}
-              onZoomChange={setZoom}
-              onCropComplete={onCropComplete}
-            />
-          </div>
-          <label className="zoom-row">
-            <span>Pietuvināt</span>
-            <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
-          </label>
-          <p className="hint center">Pavelc bildi ar pirkstu vai peli, lai rūķis būtu aplī.</p>
-          <div className="row-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setSrc(null)}>
-              Atcelt
+      <div className="avatar-current">
+        <ElfAvatar url={shown} size={96} />
+        <p className="hint avatar-explain">
+          <strong>Izvēlies savu rūķi!</strong> Tavs rūķis ir slepens, tāpēc neviens nezinās, kurš slēpjas aiz tā.
+        </p>
+      </div>
+      <div className="preset-grid" role="radiogroup" aria-label="Gatavie rūķu avatāri">
+        {PRESET_IDS.map((id, i) => {
+          const isTaken = !!taken?.includes(id) && id !== current;
+          const sel = shown === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={sel}
+              disabled={isTaken}
+              aria-label={PRESET_NAMES[i] + (isTaken ? ' (aizņemts)' : '')}
+              title={isTaken ? `${PRESET_NAMES[i]} — jau aizņemts` : PRESET_NAMES[i]}
+              className={'preset' + (sel ? ' selected' : '') + (isTaken ? ' taken' : '')}
+              onClick={() => onChange(id)}
+            >
+              <ElfAvatar url={id} size={58} />
+              {isTaken && <Lock />}
             </button>
-            <button type="button" className="btn btn-gold" onClick={applyCrop} disabled={busy}>
-              {busy ? 'Apgriež…' : 'Izmantot šo bildi'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="avatar-choose">
-          <div className="avatar-current">
-            <ElfAvatar url={shown} size={112} />
-            <button type="button" className="btn btn-gold" onClick={() => input.current?.click()}>
-              📷 Augšupielādēt savu bildi
-            </button>
-          </div>
-          <p className="hint">…vai izvēlies kādu no gatavajiem rūķiem:</p>
-          <div className="preset-grid" role="radiogroup" aria-label="Gatavie rūķu avatāri">
-            {PRESET_IDS.map((id, i) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={value?.kind === 'preset' && value.id === id}
-                aria-label={`Gatavais rūķis nr. ${i + 1}`}
-                className={'preset' + (value?.kind === 'preset' && value.id === id ? ' selected' : '')}
-                onClick={() => onChange({ kind: 'preset', id })}
-              >
-                <ElfAvatar url={id} size={58} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void onFile(f);
-          e.target.value = '';
-        }}
-      />
+          );
+        })}
+      </div>
+      {!taken && <p className="hint">Pārbauda, kuri rūķi ir brīvi…</p>}
     </div>
   );
 }

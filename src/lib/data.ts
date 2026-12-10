@@ -107,6 +107,8 @@ export function errorText(err: unknown): string {
   const code = anyErr?.code;
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(msg))
     return 'Neizdevās sazināties ar serveri. Pārbaudi interneta savienojumu un mēģini vēlreiz.';
+  if (/elves_avatar_unique/.test(msg)) return 'Šo rūķi tikko izvēlējās kāds cits. Izvēlies citu!';
+  if (/elves_avatar_preset|INVALID_AVATAR/.test(msg)) return 'Izvēlies kādu no gatavajiem rūķiem.';
   if (code === '23505') return 'Kāds rūķis bija ātrāks!';
   if (/GIFT_LIMIT/.test(msg)) return '15 vēlmes ir maksimums, pat rūķiem ir robežas!';
   if (/NOT_ADMIN/.test(msg)) return 'Šo var darīt tikai administrators.';
@@ -237,23 +239,18 @@ export async function uploadGiftImage(userId: string, file: Blob): Promise<strin
   return publicUrl(path);
 }
 
-/** Avatārs: jau apgriezts 400×400 WebP vai "preset:N" */
-export async function saveAvatar(elfId: string, avatar: Blob | string): Promise<string> {
-  let url: string;
-  if (typeof avatar === 'string') {
-    url = avatar;
-  } else {
-    const path = `avatars/${elfId}/${rid()}.webp`;
-    const { error } = await supabase.storage.from('images').upload(path, avatar, {
-      contentType: 'image/webp',
-      cacheControl: '31536000',
-    });
-    if (error) throw error;
-    url = publicUrl(path);
-  }
-  const { error } = await supabase.from('elves').update({ avatar_url: url }).eq('id', elfId);
+/** Avatārs: tikai gatavais "preset:N" (rūķi ir anonīmi). */
+export async function saveAvatar(elfId: string, avatar: string): Promise<string> {
+  if (!/^preset:([1-9]|10)$/.test(avatar)) throw new Error('INVALID_AVATAR');
+  const { error } = await supabase.from('elves').update({ avatar_url: avatar }).eq('id', elfId);
   if (error) throw error;
-  return url;
+  return avatar;
+}
+/** Gatavie avatāri, kurus jau izmanto kāds rūķis. */
+export async function fetchTakenAvatars(): Promise<string[]> {
+  const { data, error } = await supabase.from('elves').select('avatar_url').not('avatar_url', 'is', null);
+  if (error) throw error;
+  return (data || []).map((r: { avatar_url: string }) => r.avatar_url);
 }
 
 /** Mēģina izdzēst vecu bildi no krātuves (kļūdas ignorē). */

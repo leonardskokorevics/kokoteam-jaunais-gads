@@ -33,7 +33,7 @@ import {
   fetchBoard,
 } from '../lib/data';
 import { GiftEditor } from '../components/GiftEditor';
-import { AvatarPicker, AvatarValue } from '../components/AvatarPicker';
+import { AvatarPicker, AvatarValue, useTakenAvatars } from '../components/AvatarPicker';
 import { ElfAvatar } from '../components/ElfAvatar';
 import { SecretElf } from '../components/Art';
 import { Photo } from '../components/Photo';
@@ -381,20 +381,22 @@ function ElfTab() {
   const [avatar, setAvatar] = useState<AvatarValue>(null);
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const { taken, reload: reloadTaken } = useTakenAvatars();
 
   const save = async () => {
-    if (!avatar || !account?.elf_id) return;
+    if (!avatar || !account?.elf_id || avatar === account.avatar_url) return;
     setBusy(true);
     try {
-      const old = account.avatar_url;
-      await saveAvatar(account.elf_id, avatar.kind === 'preset' ? avatar.id : avatar.blob);
-      void removeStoredImage(old);
+      await saveAvatar(account.elf_id, avatar);
       setAvatar(null);
       await refreshAccount();
       notifyDataChanged();
-      toast('Rūķa bilde nomainīta! 🧝');
+      void reloadTaken();
+      toast('Rūķa avatārs nomainīts! 🧝');
     } catch (e) {
       toast(errorText(e), 'error');
+      setAvatar(null);
+      void reloadTaken();
     } finally {
       setBusy(false);
     }
@@ -403,15 +405,15 @@ function ElfTab() {
   return (
     <div className="glass panel elf-tab">
       <div className="field">
-        <span className="field-label">Rūķa bilde</span>
-        <AvatarPicker value={avatar} onChange={setAvatar} current={account?.avatar_url} />
-        {avatar && (
+        <span className="field-label">Rūķa avatārs</span>
+        <AvatarPicker value={avatar} onChange={setAvatar} current={account?.avatar_url} taken={taken} />
+        {avatar && avatar !== account?.avatar_url && (
           <div className="row-actions">
             <button className="btn btn-ghost" onClick={() => setAvatar(null)}>
               Atcelt
             </button>
             <button className="btn btn-gold" onClick={save} disabled={busy}>
-              {busy ? 'Saglabā…' : 'Saglabāt jauno bildi'}
+              {busy ? 'Saglabā…' : 'Saglabāt jauno avatāru'}
             </button>
           </div>
         )}

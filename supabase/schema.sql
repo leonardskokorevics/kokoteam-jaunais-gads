@@ -835,6 +835,72 @@ begin
   end if;
 end $$;
 
+
+-- =====================================================================
+--  3. KĀRTA: RŪĶA BILDE TIKAI NO GATAVAJIEM AVATĀRIEM (anonimitāte)
+--  preset:1 … preset:10, katru var izmantot tikai viens rūķis.
+-- =====================================================================
+
+-- Augšupielādēts foto vai dublikāts → pirmais brīvais gatavais avatārs.
+-- Feinrūķis paliek ar savu avatāru; pārējie pēc reģistrācijas secības.
+-- Nomaiņas redzamas paziņojumos (NOTICE) zem rezultāta.
+do $$
+declare
+  r record;
+  used text[] := '{}';
+  v text;
+  i int;
+begin
+  for r in
+    select e.id, e.elf_name, e.avatar_url,
+           coalesce(e.avatar_url ~ '^preset:([1-9]|10)$', false) as ok
+      from public.elves e
+     where e.avatar_url is not null
+     order by (public.normalize_elf_name(e.elf_name) = public.normalize_elf_name('Feinrūķis')) desc, e.created_at
+  loop
+    if r.ok and not (r.avatar_url = any(used)) then
+      used := used || r.avatar_url;
+      continue;
+    end if;
+    v := null;
+    for i in 1..10 loop
+      if not (('preset:' || i) = any(used))
+         and not exists (select 1 from public.elves o where o.id <> r.id and o.avatar_url = 'preset:' || i) then
+        v := 'preset:' || i;
+        exit;
+      end if;
+    end loop;
+    raise notice 'Rūķim "%" avatārs nomainīts: % → %', r.elf_name, r.avatar_url, coalesce(v, '(nav brīva — jāizvēlas pašam)');
+    update public.elves set avatar_url = v where id = r.id;
+    if v is not null then used := used || v; end if;
+  end loop;
+end $$;
+
+alter table public.elves drop constraint if exists elves_avatar_preset;
+alter table public.elves add constraint elves_avatar_preset
+  check (avatar_url is null or avatar_url ~ '^preset:([1-9]|10)$');
+create unique index if not exists elves_avatar_unique
+  on public.elves (avatar_url) where avatar_url is not null;
+
+-- Krātuvē: augšupielādēt drīkst tikai dāvanu bildes. Dzēst vecos avatāru
+-- foto savā mapē drīkst (lai tos varētu satīrīt).
+create or replace function public.can_upload_image(p_name text)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null
+     and (storage.foldername(p_name))[1] = 'gifts'
+     and (storage.foldername(p_name))[2] = auth.uid()::text;
+$$;
+drop policy if exists "images_insert_own" on storage.objects;
+create policy "images_insert_own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'images' and public.can_upload_image(name));
+drop policy if exists "images_update_own" on storage.objects;
+create policy "images_update_own" on storage.objects for update to authenticated
+  using (bucket_id = 'images' and public.can_upload_image(name))
+  with check (bucket_id = 'images' and public.can_upload_image(name));
+
 -- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
 notify pgrst, 'reload schema';
 
