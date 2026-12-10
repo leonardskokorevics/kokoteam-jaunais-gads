@@ -4,7 +4,7 @@ import { Modal, useUi } from '../lib/ui';
 import { GiftEditor } from './GiftEditor';
 import { AvatarPicker, AvatarValue } from './AvatarPicker';
 import { Confetti } from './Fireworks';
-import { GiftDraft, newDraft, errorText, fetchMyAccount, saveAvatar, saveGiftList, updateRealName, fetchMyGifts } from '../lib/data';
+import { GiftDraft, newDraft, errorText, fetchMyAccount, saveAvatar, saveGiftList, fetchMyGifts, FamilyMember, fetchFamily, claimFamilyMember } from '../lib/data';
 import { supabase, MAX_ELF_NAME, isConfigured } from '../lib/supabase';
 import { authPassword, cleanElfName, elfEmail } from '../lib/auth';
 import { useAuth } from '../lib/AuthContext';
@@ -20,7 +20,9 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
   const { session, refreshAccount } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
-  const [realName, setRealName] = useState('');
+  const [memberId, setMemberId] = useState<string | null>(null);
+  const [family, setFamily] = useState<FamilyMember[] | null>(null);
+  const [familyError, setFamilyError] = useState('');
   const [drafts, setDrafts] = useState<GiftDraft[]>([newDraft()]);
   const [elfName, setElfName] = useState('');
   const [nameState, setNameState] = useState<NameState>('idle');
@@ -31,6 +33,23 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [confetti, setConfetti] = useState(false);
+
+  const loadFamily = async () => {
+    try {
+      setFamily(await fetchFamily());
+      setFamilyError('');
+    } catch (e) {
+      setFamilyError(errorText(e));
+    }
+  };
+  useEffect(() => {
+    if (open) void loadFamily();
+  }, [open]);
+  const member = family?.find((f) => f.id === memberId) || null;
+  // ja izvēlētais vārds pa to laiku aizņemts — noņemam izvēli
+  useEffect(() => {
+    if (member && member.user_id && member.user_id !== session?.user?.id) setMemberId(null);
+  }, [member, session]);
 
   // Rūķa vārda pieejamības pārbaude (ar nelielu aizturi)
   useEffect(() => {
@@ -50,7 +69,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
 
   const reset = () => {
     setStep(1);
-    setRealName('');
+    setMemberId(null);
     setDrafts([newDraft()]);
     setElfName('');
     setAvatar(null);
@@ -59,12 +78,12 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
     setProgress('');
   };
 
-  const step1Valid = realName.trim() !== '' && drafts.some((d) => d.title.trim() !== '');
+  const step1Valid = !!member && drafts.some((d) => d.title.trim() !== '');
   const step2Valid = cleanElfName(elfName) !== '' && nameState === 'free' && !!avatar;
 
   const goStep2 = () => {
     setError('');
-    if (!realName.trim()) return setError('Ieraksti savu vārdu, lai ģimene tevi atpazīst.');
+    if (!member) return setError('Izvēlies savu vārdu no ģimenes saraksta.');
     if (!drafts.some((d) => d.title.trim())) return setError('Ieraksti vismaz vienu vēlmi.');
     setStep(2);
   };
@@ -81,6 +100,10 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
     setError('');
     if (!password) return setError('Ieraksti paroli (der jebkura, pat viens burts).');
     if (!isConfigured) return setError('Supabase vēl nav pieslēgts. Skatīt SETUP.md.');
+    if (!member) {
+      setStep(1);
+      return setError('Izvēlies savu vārdu no ģimenes saraksta.');
+    }
     setBusy(true);
     try {
       const name = cleanElfName(elfName);
@@ -92,7 +115,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
         const { data, error } = await supabase.auth.signUp({
           email,
           password: authPassword(password),
-          options: { data: { real_name: realName.trim(), elf_name: name } },
+          options: { data: { real_name: member?.display_name || '', elf_name: name } },
         });
         if (error) {
           // Varbūt konts jau izveidots iepriekšējā (pārtrauktā) mēģinājumā?
@@ -110,8 +133,18 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       setProgress('Saglabājam rūķa profilu…');
       const acc = await fetchMyAccount();
       if (!acc?.elf_id) throw new Error('Neizdevās atrast rūķa profilu. Mēģini vēlreiz.');
+      setProgress('Piesaistām tavu vārdu…');
+      try {
+        await claimFamilyMember(member.id);
+      } catch (e) {
+        if (/MEMBER_TAKEN/.test((e as Error)?.message || '')) {
+          await loadFamily();
+          setMemberId(null);
+          setStep(1);
+        }
+        throw e;
+      }
       await supabase.rpc('save_my_password', { p_password: password });
-      await updateRealName(uid!, realName);
       if (avatar) {
         setProgress('Augšupielādējam rūķa bildi…');
         await saveAvatar(acc.elf_id, avatar.kind === 'preset' ? avatar.id : avatar.blob);
@@ -156,17 +189,41 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
 
         {step === 1 && (
           <div className="reg-step">
-            <label className="field">
-              <span className="field-label">Tavs vārds</span>
-              <input
-                value={realName}
-                onChange={(e) => setRealName(e.target.value)}
-                placeholder="Kā tevi pazīst ģimene"
-                maxLength={80}
-                data-autofocus
-              />
-              <span className="hint">Šis vārds parādīsies dāvanu sarakstā.</span>
-            </label>
+            <fieldset className="field family-pick">
+              <legend className="field-label">Kas tu esi?</legend>
+              <span className="hint">Izvēlies sevi no ģimenes saraksta. Šis vārds parādīsies dāvanu sarakstā.</span>
+              {familyError && (
+                <div className="form-error">
+                  {familyError}{' '}
+                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => void loadFamily()}>
+                    Mēģināt vēlreiz
+                  </button>
+                </div>
+              )}
+              {!family && !familyError && <span className="spinner sm" aria-label="Ielādē…" />}
+              <div className="family-grid" role="radiogroup" aria-label="Ģimenes saraksts">
+                {(family || []).map((f) => {
+                  const taken = !!f.user_id && f.user_id !== session?.user?.id;
+                  const selected = memberId === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={taken}
+                      className={'family-btn' + (selected ? ' selected' : '') + (taken ? ' taken' : '')}
+                      onClick={() => setMemberId(f.id)}
+                      title={taken ? 'Šis vārds jau ir aizņemts' : undefined}
+                    >
+                      <span className="family-name">{f.display_name}</span>
+                      {taken && <small>jau reģistrējies</small>}
+                      {selected && <span className="family-check" aria-hidden="true">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
             <h3 className="reg-sub">Ko tu šajā gadā sapņo saņemt?</h3>
             <GiftEditor drafts={drafts} onChange={setDrafts} />
           </div>

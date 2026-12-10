@@ -1,16 +1,17 @@
 import { Photo } from '../components/Photo';
 import { FireGoat } from '../components/Art';
+import { NumerologyCalc } from '../components/NumerologyCalc';
 
 const EVENTS: [string, string, string][] = [
-  ['17.–21. febr.', 'U19 pasaules čempionāts florbolā (vīriešiem)', 'Rīga, Latvija'],
-  ['18. apr. un 2. maijs', 'Francijas prezidenta vēlēšanu 1. un 2. kārta', 'Francija'],
+  ['6. februāris', 'Ķīniešu Jaunais gads: sākas Ugunīgās Kazas gads', 'Visā pasaulē'],
+  ['11., 13. un 15. maijs', 'Eirovīzijas dziesmu konkurss (pusfināli un fināls); Bulgārija uzņem konkursu pirmo reizi pēc DARA uzvaras ar „Bangaranga”', 'Burgasa, Bulgārija'],
   ['14.–30. maijs', 'IIHF pasaules čempionāts hokejā (atklāšanas spēle 13. maijā)', 'Diseldorfa un Manheima, Vācija'],
-  ['24. maijs – 6. jūn.', 'UEFA U17 Eiropas čempionāta finālturnīrs futbolā', 'Latvija'],
-  ['24. jūn. – 25. jūl.', 'FIFA Pasaules kauss futbolā sievietēm', 'Brazīlija'],
-  ['2. augusts', 'Pilns Saules aptumsums — „gadsimta aptumsums”', 'Spānija, Ziemeļāfrika, Ēģipte, Arābija'],
-  ['1. okt. – 13. nov.', 'Pasaules kauss regbijā', 'Austrālija'],
-  ['2. okt. – 21. nov.', 'ICC Pasaules kauss kriketā', 'Dienvidāfrika, Zimbabve, Namībija'],
-  ['7.–11. okt.', '„Sing for Gold” pasaules koru kauss', 'Rīga, Latvija'],
+  ['20.–21. maijs', '100 gadi kopš Čārlza Lindberga pirmā solo lidojuma bez nosēšanās pāri Atlantijas okeānam (1927)', 'Ņujorka → Parīze'],
+  ['30. jūnijs', '„Šreks 5” kinoteātros: atgriežas 17 gadus pēc 4. daļas, Šreka meitu ierunā Zendaja', 'Kinoteātros'],
+  ['2. augusts', 'Pilns Saules aptumsums, „gadsimta aptumsums”', 'Spānija, Ziemeļāfrika, Ēģipte, Arābija'],
+  ['27. augusts – 12. septembris', 'FIBA pasaules kauss basketbolā', 'Doha, Katara'],
+  ['6. oktobris', '100 gadi skaņu kino: 1927. gadā pirmizrādi piedzīvoja „The Jazz Singer”', 'Visā pasaulē'],
+  ['24. novembris', '„Ledus sirds 3” (Frozen III) kinoteātros', 'Kinoteātros'],
 ];
 
 export default function Year2027() {
@@ -84,16 +85,95 @@ export default function Year2027() {
           </div>
         </section>
 
-        <section className="chapter glass gold-chapter">
-          <span className="chapter-icon" aria-hidden="true">🔢</span>
-          <h2 className="h3">Numeroloģija</h2>
-          <p className="big-number">
-            2 + 0 + 2 + 7 = <span className="gold">11</span> → 2
+        <section className="chapter glass color-chapter last-odd">
+          <span className="chapter-icon" aria-hidden="true">🎨</span>
+          <h2 className="h3">2027. gada krāsa: Aqua Splash</h2>
+          <div className="color-swatches" aria-hidden="true">
+            <div className="swatch-big" style={{ background: '#85CED1' }}>
+              <span>Aqua Splash</span>
+              <small>PANTONE 14-4812</small>
+            </div>
+            <div className="swatch-small-col">
+              <div className="swatch-small" style={{ background: '#53B0AE' }}>
+                <span>2005</span>
+                <small>Blue Turquoise</small>
+              </div>
+              <div className="swatch-small" style={{ background: '#45B5AA' }}>
+                <span>2010</span>
+                <small>Turquoise</small>
+              </div>
+            </div>
+          </div>
+          <p>
+            Pantone 2027. gadam izvēlējās <strong>Aqua Splash</strong> (PANTONE 14-4812), svaigu zilzaļu toni, kas atgādina atklātu jūru. Tas
+            simbolizē plūstamību un pielāgošanos, un tā ir krasa pārmaiņa pēc vairākiem neitrālu toņu gadiem.
           </p>
           <p>
-            Numerologi īpaši priecājas par <strong>meistarskaitli 11</strong> — intuīcija un iedvesma. Tas reducējas uz <strong>2</strong>:
-            partnerība, sadarbība, līdzsvars. Ideāls gads ģimenei un komandai — tātad <strong>KokoTeam</strong>!
+            <strong>Jautras sakritības:</strong> kad tirkīzs iepriekš bija gada krāsa, mainījās veids, kā sazināmies. <strong>2005. gadā</strong>{' '}
+            (Blue Turquoise) parādījās YouTube, <strong>2010. gadā</strong> (Turquoise) pirmais iPad un Instagram. Ko atnesīs 2027.? Varbūt
+            vienkārši vairāk laika pie ūdens.
           </p>
+          <p>
+            <strong>KokoTeam ideja:</strong> Jaungada ballītes dresskods: kaut kas tirkīzā!
+          </p>
+        </section>
+
+        <section className="chapter glass wide gold-chapter numerology">
+          <span className="chapter-icon" aria-hidden="true">🔢</span>
+          <h2 className="h3">Numeroloģija</h2>
+          <div className="num-cols">
+            <div>
+              <p className="big-number">
+                2 + 0 + 2 + 7 = <span className="gold">11</span> → 2
+              </p>
+              <p>
+                Numerologi 2027. gadu sauc par <strong>universālo gadu 11/2</strong>, un tas viņiem ir īpašs, jo 11 ir viens no tā sauktajiem{' '}
+                <strong>meistarskaitļiem</strong>. Tas simbolizē intuīciju, iedvesmu un „iekšējo balsi”: brīžus, kad pēkšņi skaidri zini, kas jādara.
+              </p>
+              <p>
+                Kad 11 saskaita (1 + 1), iegūst <strong>2</strong>, sadarbības un līdzsvara skaitli. Ja 2026. gads (universālais gads 1) bija par
+                jauniem sākumiem un sēklu sēšanu, tad 2027. gads ir par to, lai šīs sēklas <strong>kopā laistu un audzētu</strong>. Šis nav gads
+                skriešanai vienatnē, bet gads, kad vislabāk izdodas tas, ko dara kopā.
+              </p>
+              <p>
+                <strong>Ko 2 gads iesaka, pēc numerologu domām:</strong>
+              </p>
+              <ul className="belief-list compact">
+                <li>
+                  <strong>pacietību:</strong> lietas notiek savā laikā, nevis pēc mūsu grafika;
+                </li>
+                <li>
+                  <strong>sarunas:</strong> vairāk klausīties, mazāk strīdēties;
+                </li>
+                <li>
+                  <strong>sīkumus:</strong> mazi, sirsnīgi žesti šogad sver vairāk nekā lieli vārdi;
+                </li>
+                <li>
+                  <strong>līdzsvaru:</strong> starp darbu un atpūtu, starp „es” un „mēs”.
+                </li>
+              </ul>
+              <p>
+                Ideāls gads ģimenei un komandai, tātad <strong>KokoTeam</strong>!
+              </p>
+              <p className="muted">
+                <em>Numeroloģija ir sena tradīcija un jautra izklaide, nevis zinātne.</em>
+              </p>
+            </div>
+            <NumerologyCalc />
+          </div>
+        </section>
+
+        <section className="chapter glass wide">
+          <span className="chapter-icon" aria-hidden="true">🎁</span>
+          <h2 className="h3">Ko mums vēl Kaza</h2>
+          <ul className="belief-list two-col">
+            <li>Esi laipns — tas ir lētākais un skaistākais dāvanu papīrs.</li>
+            <li>Kāp kalnos lēnām: kazas arī netiek virsotnē vienā lēcienā.</li>
+            <li>Dari kopā: 11 → 2 nozīmē, ka divatā viss izdodas labāk.</li>
+            <li>Ēd zaļumus (un pankūkas — tas ir Koko likums).</li>
+            <li>Klausies vairāk, runā maigāk — Kaza ir lieliska sarunu biedre.</li>
+            <li>Uzvelc kaut ko tirkīzā — tā būs gada krāsa un labs iemesls smaidīt.</li>
+          </ul>
         </section>
 
         <section className="chapter glass wide">
@@ -109,37 +189,17 @@ export default function Year2027() {
               </li>
             ))}
           </ul>
-          <p className="hint">Datumi pēc organizatoru publicētās informācijas 2026. gada decembrī; tie vēl var mainīties.</p>
-        </section>
-
-        <section className="chapter glass wide placeholder-chapter">
-          <span className="chapter-icon" aria-hidden="true">🌍</span>
-          <h2 className="h3">Ģeopolitiskās prognozes 2027</h2>
-          <p>
-            Gada sākumā analītiķi publicēs jaunās prognozes — piemēram, Eurasia Group ikgadējais ziņojums „Top Risks 2027” parasti iznāk janvāra
-            pirmajās dienās. Tiklīdz tas būs publicēts, papildināsim šo nodaļu.
-          </p>
-          <p className="muted">🕰️ Šī vieta gaida janvāri…</p>
-        </section>
-
-        <section className="chapter glass">
-          <span className="chapter-icon" aria-hidden="true">🎁</span>
-          <h2 className="h3">Ko mums vēl Kaza</h2>
-          <ul className="belief-list">
-            <li>Esi laipns — tas ir lētākais un skaistākais dāvanu papīrs.</li>
-            <li>Kāp kalnos lēnām: kazas arī netiek virsotnē vienā lēcienā.</li>
-            <li>Dari kopā: 11 → 2 nozīmē, ka divatā viss izdodas labāk.</li>
-            <li>Ēd zaļumus (un pankūkas — tas ir Koko likums).</li>
-          </ul>
+          <p className="hint">Datumi pēc organizatoru publicētās informācijas 2026. gada decembrī. Datumi vēl var mainīties.</p>
         </section>
       </div>
 
       <footer className="sources">
         <h2>Avoti</h2>
         <ul>
+          <li>Pantone Color Institute: Color of the Year 2027 „Aqua Splash” (PANTONE 14-4812) — pantone.com; krāsu paraugu toņi ekrānā ir aptuveni</li>
           <li>NASA GSFC un timeanddate.com: pilnais Saules aptumsums 2027. gada 2. augustā</li>
-          <li>service-public.gouv.fr: Francijas prezidenta vēlēšanu datumi</li>
-          <li>FIFA, World Rugby, IIHF, ICC, UEFA, IFF (florbols), Interkultur — oficiālie turnīru kalendāri</li>
+          <li>EBU / eurovision.tv: Eirovīzija 2027 Burgasā; IIHF; FIBA — oficiālie turnīru kalendāri</li>
+          <li>DreamWorks Animation / Universal Pictures („Šreks 5”), Walt Disney Studios („Ledus sirds 3”) — izlaišanas datumi</li>
           <li>Astroloģijas kalendāri: theastroacademy.com, astrologynews.net</li>
         </ul>
         <p>Astroloģija un numeroloģija šeit pasniegta kā tradīcija un izklaide.</p>

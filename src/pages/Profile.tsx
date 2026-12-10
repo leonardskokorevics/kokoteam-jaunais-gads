@@ -26,7 +26,10 @@ import {
   saveGiftList,
   setPurchased,
   unclaimGift,
-  updateRealName,
+  adminAddMember,
+  adminRenameMember,
+  adminUnbindMember,
+  adminBindMember,
   fetchBoard,
 } from '../lib/data';
 import { GiftEditor } from '../components/GiftEditor';
@@ -36,6 +39,7 @@ import { SecretElf } from '../components/Art';
 import { Photo } from '../components/Photo';
 import { useApp } from '../components/Layout';
 import { notifyDataChanged } from '../components/Registration';
+import { FamilyClaimCard, useFamily } from '../components/FamilyClaim';
 
 export default function ProfilePage() {
   const { session, ready } = useAuth();
@@ -173,7 +177,7 @@ function MyListTab({ onDirty }: { onDirty: (d: boolean) => void }) {
   const uid = session!.user.id;
   const [existing, setExisting] = useState<Gift[] | null>(null);
   const [drafts, setDrafts] = useState<GiftDraft[]>([]);
-  const [realName, setRealName] = useState(account?.real_name || '');
+  const { me, reload: reloadFamily } = useFamily();
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -191,9 +195,6 @@ function MyListTab({ onDirty }: { onDirty: (d: boolean) => void }) {
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => {
-    if (account && !dirty) setRealName(account.real_name);
-  }, [account, dirty]);
 
   const markDirty = (v: boolean) => {
     setDirty(v);
@@ -215,10 +216,8 @@ function MyListTab({ onDirty }: { onDirty: (d: boolean) => void }) {
 
   const save = async () => {
     setError('');
-    if (!realName.trim()) return setError('Ieraksti savu vārdu.');
     setBusy(true);
     try {
-      if (realName.trim() !== account?.real_name) await updateRealName(uid, realName);
       // drafts tiek papildināti ar id uz vietas — atkārtots mēģinājums nedublēs dāvanas
       await saveGiftList(uid, drafts, existing || []);
       const g = await fetchMyGifts(uid);
@@ -237,18 +236,13 @@ function MyListTab({ onDirty }: { onDirty: (d: boolean) => void }) {
 
   if (!existing && !error) return <Spinner />;
   return (
+    <>
+    {!me && <FamilyClaimCard onDone={() => void reloadFamily()} />}
     <div className="glass panel">
-      <label className="field">
-        <span className="field-label">Tavs vārds</span>
-        <input
-          value={realName}
-          maxLength={80}
-          onChange={(e) => {
-            setRealName(e.target.value);
-            markDirty(true);
-          }}
-        />
-      </label>
+      <p className="my-name">
+        Tavs vārds sarakstā: <strong>{me?.display_name || account?.real_name || '—'}</strong>
+        {me && <span className="hint"> · vārdu var mainīt tikai administrators</span>}
+      </p>
       <GiftEditor
         drafts={drafts}
         reorder
@@ -286,6 +280,7 @@ function MyListTab({ onDirty }: { onDirty: (d: boolean) => void }) {
         </div>
       </Modal>
     </div>
+    </>
   );
 }
 
@@ -527,6 +522,7 @@ function AdminTab() {
 
   return (
     <div className="admin">
+      <FamilyAdmin users={users} onChanged={() => void load()} />
       <div className="glass panel">
         <h3>Lietotāji ({users.length})</h3>
         <p className="hint">Administrators arī šeit neredz rūķus pie savām dāvanām.</p>
@@ -535,7 +531,8 @@ function AdminTab() {
             <li key={u.user_id} className="glass-soft admin-user">
               <ElfAvatar url={u.avatar_url} name={u.elf_name || ''} size={40} />
               <div className="au-body">
-                <strong>{u.real_name || '—'}</strong> <span className="muted">· rūķis „{u.elf_name}”</span>
+                <strong>{u.member_name || u.real_name || '—'}</strong> <span className="muted">· rūķis „{u.elf_name}”</span>
+                {!u.member_id && <span className="tag-warn">nav piesaistīts</span>}
                 {u.is_admin && <span className="tag-mine">admin</span>}
                 <div className="hint">
                   {u.gift_count} dāvanas · kopš {formatDate(u.created_at)}
@@ -603,6 +600,150 @@ function AdminTab() {
           </button>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------
+//  Ģimenes saraksts (administrators)
+// ----------------------------------------------------------------------
+function FamilyAdmin({ users, onChanged }: { users: AdminUser[]; onChanged: () => void }) {
+  const { family, reload } = useFamily();
+  const { confirm, toast } = useUi();
+  const [newName, setNewName] = useState('');
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [bindSel, setBindSel] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn: () => Promise<void>, ok: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast(ok);
+      await reload();
+      notifyDataChanged();
+      onChanged();
+    } catch (e) {
+      toast(errorText(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unbound = users.filter((u) => !u.member_id);
+  const userOf = (id: string | null) => users.find((u) => u.user_id === id);
+  const freeMembers = (family || []).filter((f) => !f.user_id);
+
+  if (!family) return <Spinner />;
+  return (
+    <div className="glass panel">
+      <h3>Ģimenes saraksts ({family.length})</h3>
+      <p className="hint">Šie vārdi redzami reģistrācijā, dāvanu sarakstos un Gada balvās.</p>
+      <ul className="admin-family">
+        {family.map((f) => {
+          const u = userOf(f.user_id);
+          return (
+            <li key={f.id} className="glass-soft">
+              {editing?.id === f.id ? (
+                <form
+                  className="inline-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!editing.name.trim()) return;
+                    void run(() => adminRenameMember(f.id, editing.name), 'Vārds nomainīts.').then(() => setEditing(null));
+                  }}
+                >
+                  <input value={editing.name} maxLength={60} onChange={(e) => setEditing({ id: f.id, name: e.target.value })} data-autofocus aria-label="Jaunais vārds" />
+                  <button className="btn btn-gold btn-xs" disabled={busy}>
+                    Saglabāt
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => setEditing(null)}>
+                    Atcelt
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <span className="fam-name">
+                    <strong>{f.display_name}</strong>
+                    {u ? <span className="muted"> · rūķis „{u.elf_name}”</span> : f.user_id ? <span className="muted"> · piesaistīts</span> : <span className="muted"> · brīvs</span>}
+                  </span>
+                  <span className="au-actions">
+                    <button className="btn btn-ghost btn-xs" onClick={() => setEditing({ id: f.id, name: f.display_name })}>
+                      Pārdēvēt
+                    </button>
+                    {f.user_id && (
+                      <button
+                        className="btn btn-danger btn-xs"
+                        disabled={busy}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `Atsaistīt „${f.display_name}”?`,
+                            text: 'Konts paliks, bet vārds kļūs brīvs. Šī cilvēka Gada balvu balsis tiks dzēstas.',
+                            confirmText: 'Atsaistīt',
+                            danger: true,
+                          });
+                          if (ok) void run(() => adminUnbindMember(f.id), 'Atsaistīts.');
+                        }}
+                      >
+                        Atsaistīt
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <form
+        className="inline-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!newName.trim()) return;
+          void run(() => adminAddMember(newName), 'Pievienots.').then(() => setNewName(''));
+        }}
+      >
+        <input value={newName} maxLength={60} placeholder="Jauns ģimenes loceklis" onChange={(e) => setNewName(e.target.value)} aria-label="Jauna vārds" />
+        <button className="btn btn-gold btn-xs" disabled={busy || !newName.trim()}>
+          Pievienot
+        </button>
+      </form>
+
+      {unbound.length > 0 && (
+        <>
+          <h4 className="admin-sub">Nepiesaistītie konti ({unbound.length})</h4>
+          <ul className="admin-family">
+            {unbound.map((u) => (
+              <li key={u.user_id} className="glass-soft">
+                <span className="fam-name">
+                  <strong>{u.real_name || '—'}</strong> <span className="muted">· rūķis „{u.elf_name}”</span>
+                </span>
+                <span className="au-actions">
+                  <select
+                    value={bindSel[u.user_id] || ''}
+                    onChange={(e) => setBindSel({ ...bindSel, [u.user_id]: e.target.value })}
+                    aria-label={`Piesaistīt ${u.elf_name}`}
+                  >
+                    <option value="">— izvēlies vārdu —</option>
+                    {freeMembers.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.display_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="btn btn-gold btn-xs"
+                    disabled={busy || !bindSel[u.user_id]}
+                    onClick={() => void run(() => adminBindMember(bindSel[u.user_id], u.user_id), 'Piesaistīts.')}
+                  >
+                    Piesaistīt
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

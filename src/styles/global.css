@@ -19,7 +19,7 @@
   --radius: 22px;
   --radius-sm: 14px;
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-  --font-head: 'Fraunces', 'Playfair Display', Georgia, serif;
+  --font-head: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --header-h: 72px;
 }
@@ -369,7 +369,7 @@ select {
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 6px 13px;
+  padding: 6px 11px;
   border-radius: 999px;
   color: #dfe7fb;
   text-decoration: none;
@@ -524,7 +524,7 @@ select {
   font-size: 0.92rem;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1380px) {
   .burger {
     display: inline-grid;
   }
@@ -2437,4 +2437,649 @@ input[readonly] {
 .footer-inner .btn-ghost {
   color: #1b2a50;
   border-color: rgba(27, 42, 80, 0.3);
+}
+
+/* =========================================================
+   2. kārta: ģimenes saraksts, gada balvas, kalkulators
+   ========================================================= */
+.family-pick {
+  border: 0;
+  padding: 0;
+  margin: 0 0 18px;
+}
+.family-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.family-btn {
+  position: relative;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--glass-border);
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.02rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.family-btn:hover:not(:disabled) {
+  border-color: rgba(245, 196, 81, 0.6);
+}
+.family-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.family-btn.selected {
+  border-color: var(--gold);
+  background: rgba(245, 196, 81, 0.16);
+}
+.family-btn.taken {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(1);
+}
+.family-btn small {
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.family-check {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  color: var(--gold);
+  font-size: 1.1rem;
+}
+.family-claim {
+  margin-bottom: 18px;
+  border-color: rgba(245, 196, 81, 0.45);
+}
+.my-name {
+  margin-bottom: 14px;
+}
+.tag-warn {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(245, 196, 81, 0.2);
+  color: var(--gold);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.admin-family {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 14px;
+  display: grid;
+  gap: 8px;
+}
+.admin-family li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.admin-family select {
+  min-height: 36px;
+  border-radius: 10px;
+  background: var(--navy-1);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+  padding: 4px 8px;
+  font: inherit;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+}
+.inline-form input {
+  flex: 1;
+  min-width: 160px;
+  min-height: 36px;
+}
+.admin-sub {
+  margin: 18px 0 4px;
+  font-family: var(--font-head);
+}
+
+/* ---------- gada balvas ---------- */
+.awards-page .article-head {
+  margin-bottom: 22px;
+}
+.aw-top {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  display: grid;
+  gap: 14px;
+}
+.aw-countdown {
+  margin: 0;
+}
+.aw-progress {
+  display: grid;
+  gap: 6px;
+}
+.aw-progress-text {
+  font-size: 1.05rem;
+}
+.aw-progress-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.aw-progress-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-2), var(--gold));
+  border-radius: inherit;
+  transition: width 0.6s ease;
+}
+.aw-invite {
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.aw-hint {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.aw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.aw-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.2s;
+}
+.aw-card.voted {
+  border-color: rgba(245, 196, 81, 0.45);
+}
+.aw-card-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.award-icon {
+  flex: none;
+  color: var(--gold);
+  background: rgba(245, 196, 81, 0.1);
+  border-radius: 14px;
+  padding: 6px;
+  width: 58px;
+  height: 58px;
+}
+.aw-title {
+  font-family: var(--font-head);
+  font-size: 1.3rem;
+  margin: 0 0 2px;
+  line-height: 1.2;
+}
+.aw-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.aw-cands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aw-cand {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.aw-cand:hover:not(:disabled) {
+  border-color: rgba(245, 196, 81, 0.6);
+}
+.aw-cand.selected {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #2b1d05;
+}
+.aw-cand.self {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+.aw-cand:disabled:not(.self) {
+  cursor: progress;
+}
+.aw-status {
+  min-height: 1.4em;
+  font-size: 0.9rem;
+}
+.aw-saved {
+  color: #7be0b0;
+  font-weight: 800;
+}
+.aw-reveal-top {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+}
+.aw-reveal-title {
+  font-family: var(--font-head);
+  font-size: 1.4rem;
+}
+.drumroll {
+  padding: 40px 20px;
+  text-align: center;
+  margin-bottom: 18px;
+}
+.drums {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.drum .stick {
+  transform-origin: 58px 6px;
+  animation: drumHit 0.16s ease-in-out infinite alternate;
+}
+.drum.d2 .stick {
+  animation-delay: 0.08s;
+}
+.drum {
+  animation: drumShake 0.16s linear infinite alternate;
+}
+@keyframes drumHit {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes drumShake {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+.drum-text {
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  color: var(--gold);
+  margin-top: 10px;
+  animation: pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  from {
+    opacity: 0.55;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+.aw-result {
+  min-height: 170px;
+}
+.aw-result.current {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.25), var(--shadow);
+}
+.aw-result.open .aw-winner-box {
+  animation: cardOpen 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes cardOpen {
+  from {
+    opacity: 0;
+    transform: rotateX(70deg) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.aw-suspense {
+  font-family: var(--font-head);
+  font-size: 1.3rem;
+  color: var(--gold);
+  margin: 10px 0 0;
+}
+.aw-suspense.pulse {
+  animation: pulse 0.5s ease-in-out infinite alternate;
+}
+.aw-sealed {
+  color: rgba(245, 196, 81, 0.45);
+  letter-spacing: 0.4em;
+  text-align: center;
+  margin: 14px 0 0;
+}
+.aw-winner-box {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.aw-winner-box .trophy {
+  flex: none;
+  filter: drop-shadow(0 4px 10px rgba(245, 196, 81, 0.35));
+}
+.aw-winner {
+  font-family: var(--font-head);
+  font-size: clamp(1.5rem, 5vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--gold);
+}
+.aw-count {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.aw-others {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.aw-none {
+  color: var(--muted);
+  font-style: italic;
+  margin: 8px 0 0;
+}
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+}
+.awards-teaser {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  align-items: center;
+  border-color: rgba(245, 196, 81, 0.45);
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.14), rgba(255, 255, 255, 0.05));
+}
+.awards-teaser .btn {
+  margin-top: 6px;
+}
+@media (max-width: 560px) {
+  .awards-teaser {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+  .aw-reveal-top {
+    grid-template-columns: auto 1fr;
+  }
+  .aw-reveal-top .btn {
+    grid-column: 1 / -1;
+  }
+  .aw-card {
+    padding: 16px 14px;
+  }
+}
+
+/* ---------- numeroloģija ---------- */
+.num-cols {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .num-cols {
+    grid-template-columns: 1fr;
+  }
+}
+.belief-list.compact li {
+  margin-bottom: 4px;
+}
+.numcalc {
+  padding: 18px;
+  background: rgba(7, 13, 36, 0.45);
+}
+.numcalc-title {
+  font-family: var(--font-head);
+  font-size: 1.25rem;
+  margin: 0 0 10px;
+}
+.numcalc-form {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+  align-items: end;
+}
+.numcalc-form .field {
+  margin: 0;
+}
+.numcalc-form .btn {
+  grid-column: 1 / -1;
+}
+.numcalc-form select {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--navy-1);
+  color: var(--text);
+  border: 1px solid var(--glass-border);
+  padding: 6px 10px;
+  font: inherit;
+}
+.numcalc-steps {
+  font-size: 1rem;
+  line-height: 1.7;
+  margin: 0 0 12px;
+}
+.numcalc-steps .step,
+.numcalc-out {
+  opacity: 0;
+  animation: stepIn 0.5s ease forwards;
+}
+.numcalc-steps .step {
+  display: inline;
+}
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+.numcalc-out {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.numcalc-out p {
+  margin: 0 0 8px;
+}
+.numcalc-big {
+  font-family: var(--font-head);
+  font-size: 3.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--gold);
+  min-width: 64px;
+  text-align: center;
+  text-shadow: 0 0 24px rgba(245, 196, 81, 0.45);
+}
+.numcalc-big.master {
+  background: linear-gradient(135deg, #fff3c4, var(--gold), #85ced1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.numcalc-name {
+  font-family: var(--font-head);
+  font-size: 1.15rem;
+  margin: 2px 0 6px;
+}
+.numcalc-tip {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.numcalc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.numcalc-fine {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+
+/* ---------- gada krāsa ---------- */
+.color-swatches {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 10px;
+  margin: 4px 0 14px;
+}
+.swatch-big,
+.swatch-small {
+  border-radius: 14px;
+  color: #0b2b2c;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.swatch-big {
+  min-height: 130px;
+}
+.swatch-big span {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+.swatch-small-col {
+  display: grid;
+  gap: 10px;
+}
+.swatch-small {
+  min-height: 60px;
+  padding: 6px 10px;
+}
+.swatch-small span {
+  font-weight: 800;
+}
+.swatch-big small,
+.swatch-small small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* ---------- astrologa kartīte vēlējumu sienā ---------- */
+.note-astro {
+  background: linear-gradient(160deg, #1d3a78, #142a5c 60%, #0b1433);
+  color: var(--text);
+  border: 1px solid rgba(245, 196, 81, 0.55);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 40px rgba(133, 206, 209, 0.12);
+}
+.note-astro .astro-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.astro-title {
+  flex: 1;
+  font-family: var(--font-head);
+  font-size: 1.05rem;
+  line-height: 1.25;
+  color: var(--gold);
+}
+.astro-icon {
+  flex: none;
+}
+.astro-quote {
+  margin: 0 0 10px;
+  padding: 0 0 0 12px;
+  border-left: 3px solid rgba(245, 196, 81, 0.6);
+  font-style: italic;
+  line-height: 1.5;
+}
+.astro-foot {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.note-preview {
+  transform: none;
+  margin: 12px 0;
+}
+.note-astro .note-del {
+  color: #ffd6d7;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* nodaļu režģis: 3 kolonnas (6 daļas), .half = puse, .wide = viss platums */
+@media (min-width: 1000px) {
+  .chapter-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .chapter-grid > .chapter {
+    grid-column: span 2;
+  }
+  .chapter-grid > .chapter.half {
+    grid-column: span 3;
+  }
+  .chapter-grid > .chapter.wide {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 681px) and (max-width: 999px) {
+  .chapter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .chapter-grid > .chapter.last-odd {
+    grid-column: 1 / -1;
+  }
+}
+.chapter.wide .belief-list.two-col {
+  columns: 2 280px;
+  column-gap: 28px;
+}
+.chapter.wide .belief-list.two-col li {
+  break-inside: avoid;
+}
+
+.site-header .header-inner {
+  max-width: 1440px;
 }

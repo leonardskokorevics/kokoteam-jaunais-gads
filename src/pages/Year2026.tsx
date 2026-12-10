@@ -1,5 +1,7 @@
 import { Photo } from '../components/Photo';
+import { Link } from 'react-router-dom';
 import { FireHorse } from '../components/Art';
+import { Trophy } from '../components/AwardIcons';
 
 export default function Year2026() {
   return (
@@ -11,7 +13,7 @@ export default function Year2026() {
         </h1>
         <p className="lead">
           Aizejošais gads auļoja ātri — un tas nav nejauši. Ķīniešu kalendārā tas bija visātrākā no zirgiem gads, astrologi runāja par „lielo
-          atiestatīšanu”, numerologi — par jaunu sākumu, bet analītiķi gada sākumā prognozēja daudz pārmaiņu. Atskatāmies ar smaidu (un ar
+          atiestatīšanu”, numerologi — par jaunu sākumu, bet ģimene jau sāk prātot, kurš saņems gada balvas. Atskatāmies ar smaidu (un ar
           piezīmi, ka horoskopi ir tradīcija un izklaide, nevis zinātne).
         </p>
       </header>
@@ -58,7 +60,7 @@ export default function Year2026() {
           </p>
         </section>
 
-        <section className="chapter glass">
+        <section className="chapter glass last-odd">
           <span className="chapter-icon" aria-hidden="true">🔢</span>
           <h2 className="h3">Numeroloģija</h2>
           <p className="big-number">
@@ -69,59 +71,30 @@ export default function Year2026() {
             gadu ciklam. Viņi arī ar prieku atzīmēja, ka tas lieliski sasaucas ar planētām Aunā, kas ir pirmā zodiaka zīme. Viens plus viens — un
             viss sākas no jauna!
           </p>
-        </section>
-
-        <section className="chapter glass wide">
-          <span className="chapter-icon" aria-hidden="true">🌍</span>
-          <h2 className="h3">Ko analītiķi prognozēja gada sākumā</h2>
           <p>
-            Politisko risku konsultāciju uzņēmums <strong>Eurasia Group</strong> savu ikgadējo ziņojumu „Top Risks 2026” publicēja{' '}
-            <strong>2026. gada 5. janvārī</strong> (autori Ians Bremmers un Klifs Kupčans). Ziņojums apraksta, kurus riskus analītiķi uzskatīja par
-            nozīmīgākajiem gada sākumā — tā ir prognoze, nevis notikumu apraksts.
-          </p>
-          <ol className="risk-list">
-            <li>
-              <span>1</span> ASV iekšpolitiskās pārmaiņas („US political revolution”)
-            </li>
-            <li>
-              <span>2</span> Ķīna kā „elektrovalsts” („Overpowered”)
-            </li>
-            <li>
-              <span>3</span> „Donroe doktrīna”
-            </li>
-            <li>
-              <span>4</span> Eiropa zem spiediena („Europe under siege”)
-            </li>
-            <li>
-              <span>5</span> „Krievijas otrā fronte” — hibrīdkarš starp Krieviju un NATO
-            </li>
-            <li>
-              <span>6</span> Valsts kapitālisms amerikāņu stilā
-            </li>
-            <li>
-              <span>7</span> Ķīnas deflācijas slazds
-            </li>
-            <li>
-              <span>8</span> „MI apēd savus lietotājus” („AI eats its users”)
-            </li>
-            <li>
-              <span>9</span> „Zombiju USMCA” (Ziemeļamerikas tirdzniecības līgums)
-            </li>
-            <li>
-              <span>10</span> Ūdens kā ierocis
-            </li>
-          </ol>
-          <p>
-            Ziņojumā bija arī „sarkanās siļķes” — tēmas, kas daudz apspriestas, bet kuras autori neuzskatīja par lielu risku, piemēram,{' '}
-            <em>deglobalizācija</em>, ietekmes sfēras un „Tarifu vīrs” brīvībā.
-          </p>
-          <p>
-            Viena no gada lielajām tēmām visā pasaulē bija arī <strong>mākslīgā intelekta</strong> straujā attīstība — no darba un mācībām līdz
-            ikdienas sarunām. (Starp citu, arī šī lapa tapa ar MI palīdzību.)
+            Pēc numerologu domām, gada 1 enerģija mudina būt drosmīgiem, uzsākt to, kas sen atlikts, un ticēt saviem spēkiem. Ja šogad kaut ko
+            iesāki — jaunu hobiju, darbu vai tradīciju —, tā bija tieši „pareizā” gada enerģija.
           </p>
         </section>
 
-        <section className="chapter glass">
+        <section className="chapter glass wide awards-teaser">
+          <div className="awards-teaser-art" aria-hidden="true">
+            <Trophy size={96} />
+          </div>
+          <div>
+            <h2 className="h3">KokoTeam gada balvas 2026</h2>
+            <p>
+              Kurš šogad bija <strong>Gada pavārs</strong>, kurš — <strong>Gada kavētājs</strong>, un kurš saglabāja mieru pat vislielākajā haosā?
+              Divpadsmit jautras nominācijas, astoņi kandidāti un tikai ģimenes balsis. Balsojums ir anonīms, un rezultāti atklāsies{' '}
+              <strong>31. decembrī plkst. 22:00</strong> — ar konfeti un bungu rīboņu.
+            </p>
+            <Link to="/gada-balvas" className="btn btn-gold">
+              Uz gada balvām →
+            </Link>
+          </div>
+        </section>
+
+        <section className="chapter glass half">
           <span className="chapter-icon" aria-hidden="true">🕯️</span>
           <h2 className="h3">Latviešu tautas ticējumi Jaunajam gadam</h2>
           <p>Mūsu senči Jaungada naktī bija ļoti uzmanīgi — lūk, daži ticējumi no Latviešu folkloras krātuves un citiem avotiem:</p>
@@ -148,7 +121,7 @@ export default function Year2026() {
           </ul>
         </section>
 
-        <section className="chapter glass gold-chapter">
+        <section className="chapter glass gold-chapter half">
           <span className="chapter-icon" aria-hidden="true">🎠</span>
           <h2 className="h3">Ko mums novēlēja Zirgs</h2>
           <ul className="belief-list">
@@ -167,7 +140,6 @@ export default function Year2026() {
         <h2>Avoti</h2>
         <ul>
           <li>Japānas Veselības, darba un labklājības ministrija (MHLW): dzimstības statistika 1965.–1967. g.</li>
-          <li>Eurasia Group, „Top Risks 2026” (5.01.2026.) un „Red herrings 2026” — eurasiagroup.net</li>
           <li>Astroloģijas kalendāri: cafeastrology.com, astrostyle.com, refinery29.com</li>
           <li>Latviešu folkloras krātuve, ticējumi „Jaunais gads” — valoda.ailab.lv/folklora/ticejumi</li>
           <li>LSM.lv: „Tautas ticējumi veiksmīgam gadam” (31.12.2023.) un „Vecgada pavadīšanas gudrības no senču pūra” (29.12.2023.)</li>

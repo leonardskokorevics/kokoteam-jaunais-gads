@@ -15,6 +15,7 @@ const NAV = [
   { to: '/par-koko', label: 'Par Koko' },
   { to: '/aizejosais-gads', label: 'Aizejošais gads' },
   { to: '/nakamais-gads', label: 'Nākamais gads' },
+  { to: '/gada-balvas', label: 'Gada balvas' },
   { to: '/laimes-liesana', label: 'Laimes liešana' },
   { to: '/velejumu-siena', label: 'Vēlējumu siena' },
 ];
@@ -59,7 +60,7 @@ export function Layout() {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
     document.addEventListener('keydown', onKey);
     const t = setTimeout(() => document.querySelector<HTMLElement>('#mobile-menu [data-autofocus]')?.focus(), 30);
-    const mq = window.matchMedia('(min-width: 1181px)');
+    const mq = window.matchMedia('(min-width: 1381px)');
     const onMq = () => mq.matches && setMenuOpen(false);
     mq.addEventListener('change', onMq);
     return () => {

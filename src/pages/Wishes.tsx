@@ -7,6 +7,7 @@ import { ElfAvatar } from '../components/ElfAvatar';
 import { Photo } from '../components/Photo';
 import { WishWallArt } from '../components/Art';
 import { useApp } from '../components/Layout';
+import { AstroNoteBody } from '../components/NumerologyCalc';
 
 const COLORS = ['note-yellow', 'note-pink', 'note-blue', 'note-green', 'note-cream'];
 
@@ -141,6 +142,23 @@ export default function Wishes() {
           {(wishes || []).map((w, i) => {
             const elf = elfById.get(w.elf_id);
             const mine = !!account?.elf_id && w.elf_id === account.elf_id;
+            const del = (mine || account?.is_admin) && (
+              <button className="note-del" onClick={() => void remove(w)} aria-label="Dzēst vēlējumu" title="Dzēst">
+                ×
+              </button>
+            );
+            if (w.kind === 'astro') {
+              return (
+                <li key={w.id} className="note note-astro" style={{ ['--rot' as string]: `${((i * 37) % 5) - 2}deg` }}>
+                  <span className="pin" aria-hidden="true" />
+                  <AstroNoteBody elfName={elf?.elf_name || 'rūķa'} avatar={elf?.avatar_url} text={w.text} />
+                  <div className="note-foot astro-foot">
+                    <small>{formatDate(w.created_at)}</small>
+                    {del}
+                  </div>
+                </li>
+              );
+            }
             return (
               <li key={w.id} className={'note ' + COLORS[i % COLORS.length]} style={{ ['--rot' as string]: `${((i * 37) % 7) - 3}deg` }}>
                 <span className="pin" aria-hidden="true" />
@@ -151,11 +169,7 @@ export default function Wishes() {
                     <strong>{elf?.elf_name || 'Rūķis'}</strong>
                     <small>{formatDate(w.created_at)}</small>
                   </span>
-                  {(mine || account?.is_admin) && (
-                    <button className="note-del" onClick={() => void remove(w)} aria-label="Dzēst vēlējumu" title="Dzēst">
-                      ×
-                    </button>
-                  )}
+                  {del}
                 </div>
               </li>
             );

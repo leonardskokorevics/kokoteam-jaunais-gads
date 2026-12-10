@@ -34,6 +34,7 @@ export interface Wish {
   id: string;
   elf_id: string;
   text: string;
+  kind?: 'wish' | 'astro';
   created_at: string;
 }
 
@@ -66,6 +67,8 @@ export interface AdminUser {
   is_admin: boolean;
   gift_count: number;
   created_at: string;
+  member_id: string | null;
+  member_name: string | null;
 }
 
 /** Rinda dāvanu redaktorā (reģistrācijā un profilā) */
@@ -77,6 +80,18 @@ export interface GiftDraft {
   image_url: string | null; // jau augšupielādēta bilde
   file?: Blob | null; // jauna bilde (vēl nav augšupielādēta)
   preview?: string | null; // object URL priekšskatījumam
+}
+
+/** Visu tekstu (arī no datubāzes) normalizējam uz Unicode NFC, lai garumzīmes attēlojas pareizi. */
+export function nfc<T>(v: T): T {
+  if (typeof v === 'string') return v.normalize('NFC') as T;
+  if (Array.isArray(v)) return v.map(nfc) as T;
+  if (v && typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) o[k] = nfc(x);
+    return o as T;
+  }
+  return v;
 }
 
 export function newDraft(): GiftDraft {
@@ -95,6 +110,12 @@ export function errorText(err: unknown): string {
   if (code === '23505') return 'Kāds rūķis bija ātrāks!';
   if (/GIFT_LIMIT/.test(msg)) return '15 vēlmes ir maksimums, pat rūķiem ir robežas!';
   if (/NOT_ADMIN/.test(msg)) return 'Šo var darīt tikai administrators.';
+  if (/MEMBER_TAKEN/.test(msg)) return 'Šis vārds jau ir aizņemts. Izvēlies citu vai prasi administratoram.';
+  if (/ALREADY_BOUND/.test(msg)) return 'Šis konts jau ir piesaistīts citam vārdam.';
+  if (/NO_SELF_VOTE/.test(msg)) return 'Par sevi balsot nevar. 😉';
+  if (/VOTING_CLOSED/.test(msg)) return 'Balsošana ir slēgta.';
+  if (/NOT_A_FAMILY_MEMBER/.test(msg)) return 'Tavs konts vēl nav piesaistīts ģimenes sarakstam. Prasi administratoram.';
+  if (/family_members_name_unique/.test(msg)) return 'Šāds vārds sarakstā jau ir.';
   if (/Invalid login credentials/i.test(msg))
     return 'Rūķa vārds vai parole nav pareizi. Ja esi aizmirsis, prasi administratoram.';
   if (/already registered|already exists/i.test(msg)) return 'Šāds rūķa vārds jau ir aizņemts. Izdomā citu!';
@@ -122,19 +143,19 @@ export async function fetchBoard(loggedIn: boolean) {
       : Promise.resolve({ data: [] as Claim[], error: null }),
   ]);
   for (const r of [profiles, gifts, elves, claims]) if (r.error) throw r.error;
-  return {
+  return nfc({
     profiles: (profiles.data || []) as Profile[],
     gifts: (gifts.data || []) as Gift[],
     elves: (elves.data || []) as Elf[],
     claims: (claims.data || []) as Claim[],
-  };
+  });
 }
 
 export async function fetchMyAccount(): Promise<Account | null> {
   const { data, error } = await supabase.rpc('get_my_account');
   if (error) throw error;
   const row = (data as Account[] | null)?.[0];
-  return row || null;
+  return row ? nfc(row) : null;
 }
 
 export async function fetchMyGifts(userId: string): Promise<Gift[]> {
@@ -145,23 +166,23 @@ export async function fetchMyGifts(userId: string): Promise<Gift[]> {
     .order('position')
     .order('created_at');
   if (error) throw error;
-  return (data || []) as Gift[];
+  return nfc((data || []) as Gift[]);
 }
 
 export async function fetchShoppingList(): Promise<ShoppingItem[]> {
   const { data, error } = await supabase.rpc('my_shopping_list');
   if (error) throw error;
-  return (data || []) as ShoppingItem[];
+  return nfc((data || []) as ShoppingItem[]);
 }
 
 export async function fetchWishes() {
   const [wishes, elves] = await Promise.all([
-    supabase.from('wishes').select('id, elf_id, text, created_at').order('created_at', { ascending: false }).limit(300),
+    supabase.from('wishes').select('id, elf_id, text, kind, created_at').order('created_at', { ascending: false }).limit(300),
     supabase.from('elves').select('id, elf_name, avatar_url'),
   ]);
   if (wishes.error) throw wishes.error;
   if (elves.error) throw elves.error;
-  return { wishes: (wishes.data || []) as Wish[], elves: (elves.data || []) as Elf[] };
+  return nfc({ wishes: (wishes.data || []) as Wish[], elves: (elves.data || []) as Elf[] });
 }
 
 // ----------------------------------------------------------------------
@@ -182,8 +203,8 @@ export async function setPurchased(giftId: string, value: boolean) {
   if (error) throw error;
 }
 
-export async function addWish(text: string) {
-  const { error } = await supabase.from('wishes').insert({ text });
+export async function addWish(text: string, kind: 'wish' | 'astro' = 'wish') {
+  const { error } = await supabase.from('wishes').insert({ text: text.normalize('NFC'), kind });
   if (error) throw error;
 }
 
@@ -274,8 +295,8 @@ export async function saveGiftList(userId: string, drafts: GiftDraft[], existing
   for (let i = 0; i < rows.length; i++) {
     const d = rows[i];
     const payload = {
-      title: d.title.trim(),
-      link_or_tip: d.link_or_tip.trim() || null,
+      title: d.title.trim().normalize('NFC'),
+      link_or_tip: d.link_or_tip.trim().normalize('NFC') || null,
       image_url: d.image_url,
       position: i,
     };
@@ -301,16 +322,11 @@ export async function saveGiftList(userId: string, drafts: GiftDraft[], existing
   }
 }
 
-export async function updateRealName(userId: string, realName: string) {
-  const { error } = await supabase.from('profiles').update({ real_name: realName.trim() }).eq('id', userId);
-  if (error) throw error;
-}
-
 // Administrators
 export async function adminListUsers(): Promise<AdminUser[]> {
   const { data, error } = await supabase.rpc('admin_list_users');
   if (error) throw error;
-  return (data || []) as AdminUser[];
+  return nfc((data || []) as AdminUser[]);
 }
 export async function adminResetPassword(userId: string, password: string) {
   const { error } = await supabase.rpc('admin_reset_password', { p_user_id: userId, p_new_password: password });
@@ -319,4 +335,78 @@ export async function adminResetPassword(userId: string, password: string) {
 export async function adminDeleteUser(userId: string) {
   const { error } = await supabase.rpc('admin_delete_user', { p_user_id: userId });
   if (error) throw error;
+}
+
+// ----------------------------------------------------------------------
+//  Ģimenes saraksts
+// ----------------------------------------------------------------------
+export interface FamilyMember {
+  id: string;
+  display_name: string;
+  position: number;
+  user_id: string | null;
+}
+
+export async function fetchFamily(): Promise<FamilyMember[]> {
+  const { data, error } = await supabase
+    .from('family_members')
+    .select('id, display_name, position, user_id')
+    .order('position')
+    .order('created_at');
+  if (error) throw error;
+  return nfc((data || []) as FamilyMember[]);
+}
+export async function claimFamilyMember(memberId: string) {
+  const { error } = await supabase.rpc('claim_family_member', { p_member: memberId });
+  if (error) throw error;
+}
+export async function adminAddMember(name: string) {
+  const { error } = await supabase.rpc('admin_add_member', { p_name: name.trim().normalize('NFC') });
+  if (error) throw error;
+}
+export async function adminRenameMember(id: string, name: string) {
+  const { error } = await supabase.rpc('admin_rename_member', { p_member: id, p_name: name.trim().normalize('NFC') });
+  if (error) throw error;
+}
+export async function adminUnbindMember(id: string) {
+  const { error } = await supabase.rpc('admin_unbind_member', { p_member: id });
+  if (error) throw error;
+}
+export async function adminBindMember(id: string, userId: string) {
+  const { error } = await supabase.rpc('admin_bind_member', { p_member: id, p_user: userId });
+  if (error) throw error;
+}
+
+// ----------------------------------------------------------------------
+//  Gada balvas
+// ----------------------------------------------------------------------
+export interface Vote {
+  nomination_id: number;
+  candidate_member_id: string;
+}
+export interface AwardResult {
+  nomination_id: number;
+  candidate_member_id: string;
+  display_name: string;
+  votes: number;
+}
+export async function fetchMyVotes(): Promise<Vote[]> {
+  const { data, error } = await supabase.from('votes').select('nomination_id, candidate_member_id');
+  if (error) throw error;
+  return (data || []) as Vote[];
+}
+export async function castVote(nomination: number, candidate: string) {
+  const { error } = await supabase.rpc('cast_vote', { p_nomination: nomination, p_candidate: candidate });
+  if (error) throw error;
+}
+export async function fetchAwardProgress(): Promise<{ voted: number; total: number }> {
+  const { data, error } = await supabase.rpc('award_progress');
+  if (error) throw error;
+  const row = (data as { voted: number; total: number }[] | null)?.[0];
+  return row || { voted: 0, total: 0 };
+}
+export async function fetchAwardResults(): Promise<AwardResult[]> {
+  const { data, error } = await supabase.rpc('award_results');
+  if (error) throw error;
+  return nfc((data || []) as AwardResult[]);
 }

@@ -180,6 +180,44 @@ function drawTin(canvas: HTMLCanvasElement, seed: number, progress: number) {
 
 type Phase = 'idle' | 'pouring' | 'splash' | 'done';
 
+/** Tulkojumi neatkārtojas, kamēr nav parādīti visi: sajaukta secība sesijā (sessionStorage). */
+const ORDER_KEY = 'koko-tin-order';
+let memoryOrder: { order: number[]; pos: number } | null = null;
+function shuffled(n: number) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+export function nextFigureIndex(n: number): number {
+  let st: { order: number[]; pos: number } | null = memoryOrder;
+  try {
+    const raw = sessionStorage.getItem(ORDER_KEY);
+    if (raw) st = JSON.parse(raw);
+  } catch {
+    /* sessionStorage nav pieejams — izmantojam atmiņu */
+  }
+  const valid = st && Array.isArray(st.order) && st.order.length === n && typeof st.pos === 'number' && st.order.every((x) => Number.isInteger(x) && x >= 0 && x < n);
+  if (!valid || st!.pos >= n) {
+    const last = valid ? st!.order[n - 1] : -1;
+    const order = shuffled(n);
+    // lai jaunā cikla pirmais nesakristu ar iepriekšējā pēdējo
+    if (n > 1 && order[0] === last) [order[0], order[1]] = [order[1], order[0]];
+    st = { order, pos: 0 };
+  }
+  const idx = st!.order[st!.pos];
+  st = { order: st!.order, pos: st!.pos + 1 };
+  memoryOrder = st;
+  try {
+    sessionStorage.setItem(ORDER_KEY, JSON.stringify(st));
+  } catch {
+    /* ignore */
+  }
+  return idx;
+}
+
 export default function TinPouring() {
   const { session } = useAuth();
   const { openRegister } = useApp();
@@ -194,7 +232,7 @@ export default function TinPouring() {
   const pour = () => {
     const s = (Math.random() * 2 ** 31) | 0;
     setSeed(s);
-    setFig(FIGURES[Math.floor(Math.random() * FIGURES.length)]);
+    setFig(FIGURES[nextFigureIndex(FIGURES.length)]);
     setShared(false);
     if (reduced) {
       setPhase('done');

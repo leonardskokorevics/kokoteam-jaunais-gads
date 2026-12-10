@@ -71,6 +71,9 @@ where id = (select user_id from public.elves
 - **Aizmirsta parole:** Mans profils → Administrators → pie lietotāja **Atiestatīt paroli**. Pasaki jauno paroli lietotājam.
 - **Dzēst lietotāju, dāvanu vai vēlējumu:** turpat, cilnē Administrators.
 - Administrators arī **neredz** rūķus pie savām dāvanām (tā ir ieprogrammēts datubāzē).
+- **Ģimenes saraksts:** Mans profils → Administrators → „Ģimenes saraksts”. Var pievienot jaunu ģimenes locekli, pārdēvēt, atsaistīt kontu un piesaistīt nepiesaistītus kontus.
+- **Gada balvas:** balsošana slēdzas un rezultāti atklājas automātiski 2026. gada 31. decembrī plkst. 22:00 (Rīgas laiks). Balsis ir anonīmas — arī administrators tās neredz.
+- **Pēc lapas atjauninājumiem**, kas maina datubāzi, vēlreiz palaid visu `supabase/schema.sql` (4. solis). Fails ir droši palaižams atkārtoti un neizdzēš esošos datus.
 
 ## Biežākās problēmas
 

@@ -70,6 +70,13 @@ create table if not exists public.wishes (
   created_at  timestamptz not null default now()
 );
 create index if not exists wishes_created_idx on public.wishes (created_at desc);
+-- 'wish' = parasts vēlējums, 'astro' = "Novēlējums no astrologa" (numeroloģijas kalkulators)
+alter table public.wishes add column if not exists kind text not null default 'wish';
+alter table public.wishes drop constraint if exists wishes_kind_check;
+alter table public.wishes add constraint wishes_kind_check check (kind in ('wish', 'astro'));
+alter table public.wishes drop constraint if exists wishes_text_check;
+alter table public.wishes add constraint wishes_text_check
+  check (char_length(btrim(text)) between 1 and (case when kind = 'astro' then 600 else 300 end));
 
 create table if not exists public.private_credentials (
   user_id         uuid primary key references auth.users (id) on delete cascade,
@@ -214,7 +221,7 @@ revoke all on public.profiles, public.elves, public.gifts, public.claims,
 
 -- profiles: visi redz vārdus; pats drīkst mainīt tikai savu īsto vārdu
 grant select (id, real_name, is_admin, created_at) on public.profiles to anon, authenticated;
-grant update (real_name) on public.profiles to authenticated;
+-- īstais vārds nāk no ģimenes saraksta (family_members), tāpēc lietotājs to tieši nemaina
 
 drop policy if exists profiles_select on public.profiles;
 create policy profiles_select on public.profiles for select using (true);
@@ -275,8 +282,8 @@ create policy claims_delete on public.claims for delete to authenticated
   );
 
 -- wishes: visi lasa; autorizēti raksta; autors vai administrators dzēš
-grant select (id, elf_id, text, created_at) on public.wishes to anon, authenticated;
-grant insert (text) on public.wishes to authenticated;
+grant select (id, elf_id, text, kind, created_at) on public.wishes to anon, authenticated;
+grant insert (text, kind) on public.wishes to authenticated;
 grant delete on public.wishes to authenticated;
 
 drop policy if exists wishes_select on public.wishes;
@@ -376,26 +383,6 @@ begin
 end;
 $$;
 
--- ADMINISTRATORS: visu lietotāju saraksts
-create or replace function public.admin_list_users()
-returns table (
-  user_id uuid, real_name text, elf_name text, avatar_url text,
-  is_admin boolean, gift_count bigint, created_at timestamptz
-)
-language plpgsql stable security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
-  return query
-    select p.id, p.real_name, e.elf_name, e.avatar_url, p.is_admin,
-           (select count(*) from public.gifts g where g.owner_id = p.id), p.created_at
-    from public.profiles p
-    left join public.elves e on e.user_id = p.id
-    order by p.created_at;
-end;
-$$;
-
 -- ADMINISTRATORS: paroles atiestatīšana
 -- (lapa pievieno parolei to pašu slepeno sufiksu, ko pieslēdzoties)
 create or replace function public.admin_reset_password(p_user_id uuid, p_new_password text)
@@ -431,14 +418,12 @@ end;
 $$;
 
 -- Funkciju izpildes tiesības
-revoke execute on function public.admin_list_users() from public, anon;
 revoke execute on function public.admin_reset_password(uuid, text) from public, anon;
 revoke execute on function public.admin_delete_user(uuid) from public, anon;
 revoke execute on function public.get_my_account() from public, anon;
 revoke execute on function public.save_my_password(text) from public, anon;
 revoke execute on function public.my_shopping_list() from public, anon;
 revoke execute on function public.set_purchased(uuid, boolean) from public, anon;
-grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.admin_reset_password(uuid, text) to authenticated;
 grant execute on function public.admin_delete_user(uuid) to authenticated;
 grant execute on function public.get_my_account() to authenticated;
@@ -501,6 +486,354 @@ create policy "images_update_own" on storage.objects for update to authenticated
 drop policy if exists "images_delete_own" on storage.objects;
 create policy "images_delete_own" on storage.objects for delete to authenticated
   using (bucket_id = 'images' and public.can_write_image(name));
+
+-- =====================================================================
+--  2. KĀRTA: ĢIMENES SARAKSTS, GADA BALVAS, NFC
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+--  Unicode NFC normalizācija visam lietotāju tekstam (garumzīmes!)
+-- ---------------------------------------------------------------------
+create or replace function public.nfc(t text)
+returns text language sql immutable set search_path = ''
+as $$ select case when t is null then null else normalize(t, NFC) end $$;
+
+create or replace function public.nfc_row()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if tg_table_name = 'gifts' then
+    new.title := public.nfc(new.title); new.link_or_tip := public.nfc(new.link_or_tip);
+  elsif tg_table_name = 'wishes' then
+    new.text := public.nfc(new.text);
+  elsif tg_table_name = 'elves' then
+    new.elf_name := public.nfc(new.elf_name);
+  elsif tg_table_name = 'profiles' then
+    new.real_name := public.nfc(new.real_name);
+  elsif tg_table_name = 'family_members' then
+    new.display_name := public.nfc(btrim(new.display_name));
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+--  Ģimenes saraksts
+-- ---------------------------------------------------------------------
+create table if not exists public.family_members (
+  id            uuid primary key default gen_random_uuid(),
+  display_name  text not null check (char_length(btrim(display_name)) between 1 and 60),
+  position      integer not null default 0,
+  user_id       uuid unique references auth.users (id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+create unique index if not exists family_members_name_unique
+  on public.family_members (lower(btrim(display_name)));
+
+-- Sākotnējie 8 vārdi (tikai, ja saraksts vēl tukšs — administratora labojumi netiek pārrakstīti)
+insert into public.family_members (display_name, position)
+select v.name, v.pos
+from (values ('Lāsma', 1), ('Gabriela', 2), ('Leonards', 3), ('Nadia', 4), ('Aurēlija', 5),
+             ('Krišjānis Kārlis', 6), ('Dominiks Nikolass', 7), ('Teodors Timotejs', 8)) as v(name, pos)
+where not exists (select 1 from public.family_members);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['gifts', 'wishes', 'elves', 'profiles', 'family_members'] loop
+    execute format('drop trigger if exists nfc_%1$s on public.%1$I', t);
+    execute format('create trigger nfc_%1$s before insert or update on public.%1$I for each row execute function public.nfc_row()', t);
+  end loop;
+end $$;
+
+-- Esošos tekstus arī normalizējam (droši atkārtoti)
+update public.gifts set title = public.nfc(title), link_or_tip = public.nfc(link_or_tip)
+  where title is distinct from public.nfc(title) or link_or_tip is distinct from public.nfc(link_or_tip);
+update public.wishes set text = public.nfc(text) where text is distinct from public.nfc(text);
+update public.profiles set real_name = public.nfc(real_name) where real_name is distinct from public.nfc(real_name);
+
+create or replace function public.my_member_id()
+returns uuid language sql stable security definer set search_path = ''
+as $$ select f.id from public.family_members f where f.user_id = auth.uid() $$;
+
+-- Balsis (tabula zemāk) pieder piesaistītajam kontam: mainot piesaisti, vecās balsis dzēšas.
+-- Piesaistītā konta īstais vārds vienmēr = vārds no saraksta.
+create or replace function public.family_member_sync()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and old.user_id is distinct from new.user_id then
+    delete from public.votes where voter_member_id = old.id;
+  end if;
+  if new.user_id is not null then
+    update public.profiles set real_name = new.display_name
+      where id = new.user_id and real_name is distinct from new.display_name;
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+--  Gada balvu balsis
+-- ---------------------------------------------------------------------
+create table if not exists public.votes (
+  voter_member_id      uuid not null references public.family_members (id) on delete cascade,
+  nomination_id        smallint not null check (nomination_id between 1 and 12),
+  candidate_member_id  uuid not null references public.family_members (id) on delete cascade,
+  updated_at           timestamptz not null default now(),
+  primary key (voter_member_id, nomination_id),
+  constraint votes_not_self check (voter_member_id <> candidate_member_id)
+);
+
+drop trigger if exists family_member_sync on public.family_members;
+create trigger family_member_sync
+  after insert or update on public.family_members
+  for each row execute function public.family_member_sync();
+
+-- Balsošana slēdzas un rezultāti atklājas: 2026-12-31 22:00 pēc Rīgas laika (20:00 UTC)
+create or replace function public.awards_close_at()
+returns timestamptz language sql stable set search_path = ''
+as $$ select timestamptz '2026-12-31 20:00:00+00' $$;
+
+create or replace function public.votes_touch()
+returns trigger language plpgsql set search_path = ''
+as $$ begin new.updated_at := now(); return new; end $$;
+drop trigger if exists votes_touch on public.votes;
+create trigger votes_touch before insert or update on public.votes
+  for each row execute function public.votes_touch();
+
+-- ---------------------------------------------------------------------
+--  Tiesības + RLS
+-- ---------------------------------------------------------------------
+alter table public.family_members enable row level security;
+alter table public.votes enable row level security;
+revoke all on public.family_members, public.votes from anon, authenticated;
+
+-- family_members: lasīt drīkst visi; mainīt tikai caur funkcijām (administrators / reģistrācija)
+grant select (id, display_name, position, user_id, created_at) on public.family_members to anon, authenticated;
+drop policy if exists family_select on public.family_members;
+create policy family_select on public.family_members for select using (true);
+
+-- votes: tikai SAVAS balsis; ievietot/mainīt tikai līdz termiņam un ne par sevi
+grant select, insert (voter_member_id, nomination_id, candidate_member_id) on public.votes to authenticated;
+grant update (candidate_member_id) on public.votes to authenticated;
+drop policy if exists votes_select_own on public.votes;
+create policy votes_select_own on public.votes for select to authenticated
+  using (voter_member_id = public.my_member_id());
+drop policy if exists votes_insert_own on public.votes;
+create policy votes_insert_own on public.votes for insert to authenticated
+  with check (
+    voter_member_id = public.my_member_id()
+    and candidate_member_id <> voter_member_id
+    and now() < public.awards_close_at()
+  );
+drop policy if exists votes_update_own on public.votes;
+create policy votes_update_own on public.votes for update to authenticated
+  using (voter_member_id = public.my_member_id() and now() < public.awards_close_at())
+  with check (
+    voter_member_id = public.my_member_id()
+    and candidate_member_id <> voter_member_id
+    and now() < public.awards_close_at()
+  );
+
+-- ---------------------------------------------------------------------
+--  Funkcijas: ģimenes saraksts
+-- ---------------------------------------------------------------------
+
+-- Reģistrācijā: piesaista sevi brīvam vārdam
+create or replace function public.claim_family_member(p_member uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare v_owner uuid; v_mine uuid;
+begin
+  if auth.uid() is null then raise exception 'NOT_AUTHENTICATED'; end if;
+  select id into v_mine from public.family_members where user_id = auth.uid();
+  if v_mine = p_member then return; end if;
+  if v_mine is not null then raise exception 'ALREADY_BOUND'; end if;
+  select user_id into v_owner from public.family_members where id = p_member for update;
+  if not found then raise exception 'MEMBER_NOT_FOUND'; end if;
+  if v_owner is not null then raise exception 'MEMBER_TAKEN'; end if;
+  update public.family_members set user_id = auth.uid() where id = p_member;
+end;
+$$;
+
+create or replace function public.admin_add_member(p_name text)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_id uuid;
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  insert into public.family_members (display_name, position)
+  values (btrim(p_name), coalesce((select max(position) from public.family_members), 0) + 1)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.admin_rename_member(p_member uuid, p_name text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  update public.family_members set display_name = btrim(p_name) where id = p_member;
+  if not found then raise exception 'MEMBER_NOT_FOUND'; end if;
+end;
+$$;
+
+create or replace function public.admin_unbind_member(p_member uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  update public.family_members set user_id = null where id = p_member;
+end;
+$$;
+
+create or replace function public.admin_bind_member(p_member uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if exists (select 1 from public.family_members where user_id = p_user) then raise exception 'ALREADY_BOUND'; end if;
+  update public.family_members set user_id = p_user where id = p_member and user_id is null;
+  if not found then raise exception 'MEMBER_TAKEN'; end if;
+end;
+$$;
+
+-- ADMINISTRATORS: visu lietotāju saraksts (+ piesaistītais ģimenes vārds)
+drop function if exists public.admin_list_users();
+drop function if exists public.admin_list_users_v1();
+create function public.admin_list_users()
+returns table (
+  user_id uuid, real_name text, elf_name text, avatar_url text, is_admin boolean,
+  gift_count bigint, created_at timestamptz, member_id uuid, member_name text
+)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return query
+    select p.id, p.real_name, e.elf_name, e.avatar_url, p.is_admin,
+           (select count(*) from public.gifts g where g.owner_id = p.id), p.created_at,
+           f.id, f.display_name
+    from public.profiles p
+    left join public.elves e on e.user_id = p.id
+    left join public.family_members f on f.user_id = p.id
+    order by p.created_at;
+end;
+$$;
+
+-- Tikai testa kontiem (rūķa vārds sākas ar "Tests "): ļauj izdzēst pašam sevi.
+create or replace function public.delete_test_account()
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.elves where user_id = auth.uid() and elf_name like 'Tests %') then
+    raise exception 'NOT_A_TEST_ACCOUNT';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+--  Funkcijas: gada balvas
+-- ---------------------------------------------------------------------
+
+-- Balsot / mainīt balsi (izpildās ar lietotāja tiesībām, tātad RLS pārbauda visus noteikumus)
+create or replace function public.cast_vote(p_nomination smallint, p_candidate uuid)
+returns void language plpgsql security invoker set search_path = ''
+as $$
+declare v_me uuid := public.my_member_id();
+begin
+  if v_me is null then raise exception 'NOT_A_FAMILY_MEMBER'; end if;
+  if now() >= public.awards_close_at() then raise exception 'VOTING_CLOSED'; end if;
+  if p_candidate = v_me then raise exception 'NO_SELF_VOTE'; end if;
+  insert into public.votes (voter_member_id, nomination_id, candidate_member_id)
+  values (v_me, p_nomination, p_candidate)
+  on conflict (voter_member_id, nomination_id)
+  do update set candidate_member_id = excluded.candidate_member_id;
+end;
+$$;
+
+-- Progress: cik ģimenes locekļu nobalsojuši vismaz vienā nominācijā (tikai skaitļi)
+create or replace function public.award_progress()
+returns table (voted integer, total integer)
+language sql stable security definer set search_path = ''
+as $$
+  select (select count(distinct voter_member_id)::int from public.votes),
+         (select count(*)::int from public.family_members);
+$$;
+
+-- Rezultāti: pirms atklāšanas tukši; pēc tam tikai apkopoti skaitļi (bez balsotājiem)
+create or replace function public.award_results()
+returns table (nomination_id smallint, candidate_member_id uuid, display_name text, votes integer)
+language sql stable security definer set search_path = ''
+as $$
+  select v.nomination_id, v.candidate_member_id, f.display_name, count(*)::int
+  from public.votes v
+  join public.family_members f on f.id = v.candidate_member_id
+  where now() >= public.awards_close_at()
+  group by v.nomination_id, v.candidate_member_id, f.display_name
+  order by v.nomination_id, count(*) desc, f.display_name;
+$$;
+
+revoke execute on function public.claim_family_member(uuid) from public, anon;
+revoke execute on function public.admin_add_member(text) from public, anon;
+revoke execute on function public.admin_rename_member(uuid, text) from public, anon;
+revoke execute on function public.admin_unbind_member(uuid) from public, anon;
+revoke execute on function public.admin_bind_member(uuid, uuid) from public, anon;
+revoke execute on function public.admin_list_users() from public, anon;
+revoke execute on function public.delete_test_account() from public, anon;
+revoke execute on function public.cast_vote(smallint, uuid) from public, anon;
+grant execute on function public.claim_family_member(uuid) to authenticated;
+grant execute on function public.admin_add_member(text) to authenticated;
+grant execute on function public.admin_rename_member(uuid, text) to authenticated;
+grant execute on function public.admin_unbind_member(uuid) to authenticated;
+grant execute on function public.admin_bind_member(uuid, uuid) to authenticated;
+grant execute on function public.admin_list_users() to authenticated;
+grant execute on function public.delete_test_account() to authenticated;
+grant execute on function public.cast_vote(smallint, uuid) to authenticated;
+grant execute on function public.award_progress() to anon, authenticated;
+grant execute on function public.award_results() to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+--  Esošo kontu piesaiste ģimenes sarakstam (droši atkārtoti)
+-- ---------------------------------------------------------------------
+-- Feinrūķis → Leonards
+update public.family_members f
+   set user_id = e.user_id
+  from public.elves e
+ where public.normalize_elf_name(e.elf_name) = public.normalize_elf_name('Feinrūķis')
+   and f.display_name = 'Leonards'
+   and f.user_id is null
+   and not exists (select 1 from public.family_members x where x.user_id = e.user_id);
+
+-- Pārējie: ja brīvi ierakstītais vārds sakrīt ar vārdu sarakstā
+do $$
+declare r record;
+begin
+  for r in
+    select p.id as uid, f.id as fid
+    from public.profiles p
+    join public.family_members f on lower(btrim(public.nfc(p.real_name))) = lower(f.display_name)
+    where f.user_id is null
+      and not exists (select 1 from public.family_members x where x.user_id = p.id)
+  loop
+    update public.family_members set user_id = r.uid
+     where id = r.fid and user_id is null
+       and not exists (select 1 from public.family_members x where x.user_id = r.uid);
+  end loop;
+end $$;
+
+-- Realtime ģimenes sarakstam
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'family_members') then
+    alter publication supabase_realtime add table public.family_members;
+  end if;
+end $$;
 
 -- =====================================================================
 --  GATAVS! Lai sevi padarītu par administratoru, pēc reģistrācijas lapā

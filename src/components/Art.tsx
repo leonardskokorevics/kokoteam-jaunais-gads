@@ -211,7 +211,7 @@ export function HeroScene() {
         <rect x="-5" y="-6" width="8" height="70" fill="#5e3920" />
         <rect x="-110" y="-60" width="210" height="58" rx="8" fill="#7a4b2a" stroke="#5e3920" strokeWidth="4" />
         <path d="M-114 -58 q20 -14 50 -4 q30 -12 60 -2 q30 -12 66 2 l0 6 h-176z" fill="#f4f8ff" />
-        <text x="-5" y="-22" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="700" fontSize="21" fill="#ffe7a8">
+        <text x="-5" y="-22" textAnchor="middle" fontFamily="'Playfair Display', Georgia, serif" fontWeight="700" fontSize="21" fill="#ffe7a8">
           Laimīgu Jauno gadu!
         </text>
       </g>
@@ -286,6 +286,8 @@ export function FireGoat() {
       <path d="M0 360 Q200 320 300 340 T600 340 V420 H0Z" fill="url(#snowGrad)" />
       <circle cx="300" cy="220" r="150" fill="url(#goatHalo)" />
       <g transform="translate(300 240)">
+        {/* astīte */}
+        <path d="M-86 14 C-104 4 -110 -10 -102 -16 C-98 -6 -90 2 -80 6Z" fill="#e7dccb" />
         {/* ķermenis */}
         <ellipse cx="0" cy="40" rx="92" ry="56" fill="#f6efe4" />
         <ellipse cx="-20" cy="60" rx="70" ry="30" fill="#e7dccb" opacity=".6" />
@@ -296,25 +298,50 @@ export function FireGoat() {
         {[-70, -36, 34, 62].map((x) => (
           <rect key={x} x={x} y="112" width="16" height="10" rx="3" fill="#5b3d24" />
         ))}
+        {/* kakls */}
+        <path d="M44 6 C54 -24 66 -44 80 -50 L118 -50 C124 -30 122 -8 112 12 Z" fill="#f6efe4" />
         {/* galva */}
-        <g transform="translate(74 -26)">
+        <g transform="translate(82 -96)">
           <path d="M-10 -20 C-30 -60 -10 -80 10 -70 C-6 -64 -10 -46 4 -24Z" fill="#c9a26b" />
           <path d="M14 -20 C10 -64 40 -78 52 -60 C36 -60 30 -44 28 -22Z" fill="#b48a52" />
           <ellipse cx="18" cy="6" rx="34" ry="40" fill="#f6efe4" />
           <ellipse cx="-16" cy="-8" rx="16" ry="7" fill="#efe3d0" transform="rotate(-25 -16 -8)" />
           <ellipse cx="52" cy="-8" rx="16" ry="7" fill="#efe3d0" transform="rotate(25 52 -8)" />
-          <ellipse cx="18" cy="30" rx="20" ry="16" fill="#f3c9b8" />
+          <ellipse cx="18" cy="28" rx="20" ry="16" fill="#f3c9b8" />
+          <ellipse cx="12" cy="24" rx="2.4" ry="1.8" fill="#9a5b45" />
+          <ellipse cx="24" cy="24" rx="2.4" ry="1.8" fill="#9a5b45" />
           <circle cx="6" cy="0" r="5" fill="#2b1d12" />
           <circle cx="30" cy="0" r="5" fill="#2b1d12" />
           <circle cx="7.5" cy="-1.5" r="1.6" fill="#fff" />
           <circle cx="31.5" cy="-1.5" r="1.6" fill="#fff" />
-          <path d="M12 34 q6 6 12 0" stroke="#7a4b2a" strokeWidth="2" fill="none" />
-          <path d="M10 46 q8 30 0 40 q10 -6 14 -40z" fill="#f6efe4" />
+          <path d="M11 33 q7 7 14 0" stroke="#7a4b2a" strokeWidth="2" fill="none" strokeLinecap="round" />
+          {/* bārdiņa */}
+          <path d="M11 42 C12 54 15 62 18 66 C21 62 24 54 25 42 C21 45 15 45 11 42Z" fill="#d6c3a2" stroke="#bfa984" strokeWidth="1" />
         </g>
-        {/* šalle */}
-        <path d="M40 -6 q40 26 80 -4 l6 14 q-46 30 -92 2z" fill="#e5484d" />
-        <path d="M60 10 l-10 46 14 2 8 -44z" fill="#c8373c" />
-        <path d="M50 52 l-4 8 m8 -6 l-2 8 m8 -6 l0 8" stroke="#f5c451" strokeWidth="2" />
+        {/* šalle ap kaklu */}
+        <defs>
+          <clipPath id="scarfBand">
+            <path d="M58 -40 C78 -30 106 -30 122 -40 L124 -24 C106 -12 76 -12 56 -22Z" />
+          </clipPath>
+        </defs>
+        <path d="M56 -20 C76 -8 106 -8 124 -20 L124 -14 C106 -2 76 -2 56 -14Z" fill="#000" opacity=".16" />
+        <g clipPath="url(#scarfBand)">
+          <rect x="50" y="-46" width="80" height="40" fill="#e5484d" />
+          {[58, 74, 90, 106, 122].map((x) => (
+            <path key={x} d={`M${x} -46 l-8 40 h5 l8 -40z`} fill="#fff" opacity=".85" />
+          ))}
+          <path d="M50 -24 C76 -14 106 -14 130 -26 L130 -22 C106 -10 76 -10 50 -20Z" fill="#f5c451" />
+        </g>
+        {/* nokarenie gali ar bārkstīm */}
+        <path d="M92 -22 C86 -4 80 14 70 30 L84 34 C92 18 98 0 100 -20Z" fill="#c8373c" />
+        <path d="M88 -10 l10 3 M84 4 l10 4 M78 18 l10 4" stroke="#fff" strokeWidth="3" opacity=".85" />
+        <path d="M100 -20 C106 -2 112 10 118 24 L106 28 C102 14 98 0 94 -18Z" fill="#e5484d" />
+        <path d="M100 -6 l9 -3 M105 8 l9 -3" stroke="#f5c451" strokeWidth="3" />
+        <path d="M71 31 l-3 9 M75 32 l-2 9 M79 33 l-1 9 M83 34 l0 9" stroke="#f5c451" strokeWidth="2" strokeLinecap="round" />
+        <path d="M107 29 l-1 9 M111 28 l0 9 M115 26 l1 9" stroke="#f5c451" strokeWidth="2" strokeLinecap="round" />
+        {/* mezgls */}
+        <ellipse cx="96" cy="-22" rx="9" ry="8" fill="#c8373c" />
+        <path d="M90 -25 q6 -3 12 0" stroke="#f5c451" strokeWidth="2" fill="none" />
       </g>
     </svg>
   );
