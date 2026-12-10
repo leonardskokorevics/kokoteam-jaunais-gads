@@ -62,9 +62,7 @@ where id = (select user_id from public.elves
 
 1. GitHub repozitorijā `kokoteam-jaunais-gads` atver **Settings → Pages**.
 2. Pie **Build and deployment → Source** izvēlies **GitHub Actions**.
-3. Ja atslēgas vēl nav iestrādātas kodā: **Settings → Secrets and variables → Actions → New repository secret**:
-   - `VITE_SUPABASE_URL` = tavs Project URL
-   - `VITE_SUPABASE_ANON_KEY` = tava anon atslēga
+3. Supabase URL un publiskā atslēga jau ir ierakstītas failā `.env.production` (tās drīkst būt publiskas). Ja kādreiz maini Supabase projektu, nomaini tās tur.
 4. Katrs `push` uz `main` zaru automātiski uzbūvē un publicē lapu (cilnē **Actions** var redzēt progresu, ~1–2 min).
 5. Lapa: <https://leonardskokorevics.github.io/kokoteam-jaunais-gads/>
 
@@ -81,5 +79,5 @@ where id = (select user_id from public.elves
 | Reģistrējoties: "Supabase prasa e-pasta apstiprināšanu" | Izdari 3. soli. |
 | "Email address … is invalid" | Supabase noraidījis sintētisko e-pastu. Pasaki Claude: jānomaina `EMAIL_DOMAIN` failā `src/lib/supabase.ts`. |
 | "Pārāk daudz mēģinājumu" | Pagaidi vai palielini Rate Limits (3. solis). |
-| Lapā sarkana josla "Supabase vēl nav pieslēgts" | Trūkst atslēgu (6. solis, 3. punkts). |
+| Lapā sarkana josla "Supabase vēl nav pieslēgts" | Trūkst atslēgu failā `.env.production`. |
 | Bildes neaugšupielādējas | Pārliecinies, ka SQL (4. solis) palaists bez kļūdām; Storage sadaļā jābūt bucket `images`. |

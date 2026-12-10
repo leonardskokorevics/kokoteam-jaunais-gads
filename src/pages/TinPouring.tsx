@@ -161,7 +161,7 @@ function drawTin(canvas: HTMLCanvasElement, seed: number, progress: number) {
   ctx.fillStyle = shine;
   ctx.fillRect(0, 0, size, size);
   ctx.globalCompositeOperation = 'multiply';
-  ctx.strokeStyle = 'rgba(40,50,80,.35)';
+  ctx.strokeStyle = 'rgba(40,50,80,.16)';
   ctx.lineWidth = 5;
   blobs.forEach((b) => ctx.stroke(blobPath(b, pr * 0.82)));
   ctx.restore();
