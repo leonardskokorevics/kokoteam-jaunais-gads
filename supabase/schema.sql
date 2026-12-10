@@ -900,6 +900,11 @@ drop policy if exists "images_update_own" on storage.objects;
 create policy "images_update_own" on storage.objects for update to authenticated
   using (bucket_id = 'images' and public.can_upload_image(name))
   with check (bucket_id = 'images' and public.can_upload_image(name));
+-- Savas bildes drīkst redzēt sarakstā (vajadzīgs, lai tās varētu izdzēst
+-- caur Storage API; publiskās saites strādā tāpat kā līdz šim).
+drop policy if exists "images_select_own" on storage.objects;
+create policy "images_select_own" on storage.objects for select to authenticated
+  using (bucket_id = 'images' and public.can_write_image(name));
 
 -- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
 notify pgrst, 'reload schema';
