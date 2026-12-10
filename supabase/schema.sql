@@ -835,6 +835,9 @@ begin
   end if;
 end $$;
 
+-- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
+notify pgrst, 'reload schema';
+
 -- =====================================================================
 --  GATAVS! Lai sevi padarītu par administratoru, pēc reģistrācijas lapā
 --  palaid (aizstāj ar SAVU rūķa vārdu):
