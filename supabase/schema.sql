@@ -512,6 +512,7 @@ begin
     new.real_name := public.nfc(new.real_name);
   elsif tg_table_name = 'family_members' then
     new.display_name := public.nfc(btrim(new.display_name));
+    new.display_name_ru := nullif(public.nfc(btrim(new.display_name_ru)), '');
   end if;
   return new;
 end;
@@ -529,6 +530,11 @@ create table if not exists public.family_members (
 );
 create unique index if not exists family_members_name_unique
   on public.family_members (lower(btrim(display_name)));
+-- vārds krievu valodas versijai (4. kārta)
+alter table public.family_members add column if not exists display_name_ru text;
+alter table public.family_members drop constraint if exists family_members_name_ru_check;
+alter table public.family_members add constraint family_members_name_ru_check
+  check (display_name_ru is null or char_length(btrim(display_name_ru)) between 1 and 60);
 
 -- Sākotnējie 8 vārdi (tikai, ja saraksts vēl tukšs — administratora labojumi netiek pārrakstīti)
 insert into public.family_members (display_name, position)
@@ -610,7 +616,7 @@ alter table public.votes enable row level security;
 revoke all on public.family_members, public.votes from anon, authenticated;
 
 -- family_members: lasīt drīkst visi; mainīt tikai caur funkcijām (administrators / reģistrācija)
-grant select (id, display_name, position, user_id, created_at) on public.family_members to anon, authenticated;
+grant select (id, display_name, display_name_ru, position, user_id, created_at) on public.family_members to anon, authenticated;
 drop policy if exists family_select on public.family_members;
 create policy family_select on public.family_members for select using (true);
 
@@ -765,15 +771,16 @@ as $$
 $$;
 
 -- Rezultāti: pirms atklāšanas tukši; pēc tam tikai apkopoti skaitļi (bez balsotājiem)
-create or replace function public.award_results()
-returns table (nomination_id smallint, candidate_member_id uuid, display_name text, votes integer)
+drop function if exists public.award_results();
+create function public.award_results()
+returns table (nomination_id smallint, candidate_member_id uuid, display_name text, display_name_ru text, votes integer)
 language sql stable security definer set search_path = ''
 as $$
-  select v.nomination_id, v.candidate_member_id, f.display_name, count(*)::int
+  select v.nomination_id, v.candidate_member_id, f.display_name, f.display_name_ru, count(*)::int
   from public.votes v
   join public.family_members f on f.id = v.candidate_member_id
   where now() >= public.awards_close_at()
-  group by v.nomination_id, v.candidate_member_id, f.display_name
+  group by v.nomination_id, v.candidate_member_id, f.display_name, f.display_name_ru
   order by v.nomination_id, count(*) desc, f.display_name;
 $$;
 
@@ -905,6 +912,35 @@ create policy "images_update_own" on storage.objects for update to authenticated
 drop policy if exists "images_select_own" on storage.objects;
 create policy "images_select_own" on storage.objects for select to authenticated
   using (bucket_id = 'images' and public.can_write_image(name));
+
+
+-- =====================================================================
+--  4. KĀRTA: TANYA UN KRIEVU VALODA
+-- =====================================================================
+-- 9. ģimenes locekle (tikai, ja vēl nav sarakstā)
+insert into public.family_members (display_name, display_name_ru, position)
+select 'Tanya', 'Таня', coalesce((select max(position) from public.family_members), 0) + 1
+where not exists (select 1 from public.family_members where lower(btrim(display_name)) = 'tanya');
+
+-- Krieviskie vārdi (aizpilda tikai tukšos — administratora labojumi paliek)
+update public.family_members f set display_name_ru = v.ru
+  from (values ('Lāsma', 'Ласма'), ('Gabriela', 'Габриэла'), ('Leonards', 'Леонард'), ('Nadia', 'Надя'),
+               ('Aurēlija', 'Аурелия'), ('Krišjānis Kārlis', 'Кришьянис Карлис'),
+               ('Dominiks Nikolass', 'Доминик Николас'), ('Teodors Timotejs', 'Теодор Тимотей'),
+               ('Tanya', 'Таня')) as v(lv, ru)
+ where lower(btrim(f.display_name)) = lower(public.nfc(v.lv)) and f.display_name_ru is null;
+
+-- Administrators: krieviskā vārda labošana (tukšs = rādīt latvisko)
+create or replace function public.admin_set_member_ru(p_member uuid, p_name_ru text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  update public.family_members set display_name_ru = nullif(btrim(coalesce(p_name_ru, '')), '') where id = p_member;
+  if not found then raise exception 'MEMBER_NOT_FOUND'; end if;
+end $$;
+revoke execute on function public.admin_set_member_ru(uuid, text) from public, anon;
+grant execute on function public.admin_set_member_ru(uuid, text) to authenticated;
 
 -- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
 notify pgrst, 'reload schema';
