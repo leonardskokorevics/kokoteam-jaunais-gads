@@ -1,10 +1,12 @@
 /** Bildes samazināšana un saspiešana uz WebP pirms augšupielādes. */
+import { tr } from '../i18n';
+import gifts from '../i18n/gifts';
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Neizdevās nolasīt bildi'));
+    img.onerror = () => reject(new Error(tr(gifts).imgRead));
     img.src = src;
   });
 }
@@ -14,7 +16,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
     canvas.toBlob(
       (b) => {
         if (b) resolve(b);
-        else reject(new Error('Neizdevās saspiest bildi'));
+        else reject(new Error(tr(gifts).imgCompress));
       },
       'image/webp',
       quality,
@@ -67,7 +69,7 @@ export function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error('Neizdevās nolasīt failu'));
+    r.onerror = () => reject(new Error(tr(gifts).fileRead));
     r.readAsDataURL(file);
   });
 }

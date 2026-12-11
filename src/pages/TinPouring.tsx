@@ -5,45 +5,10 @@ import { addWish, errorText } from '../lib/data';
 import { Photo } from '../components/Photo';
 import { TinBucket } from '../components/Art';
 import { useApp } from '../components/Layout';
+import { useT } from '../i18n';
+import tin from '../i18n/tin';
 
-const FIGURES: [string, string][] = [
-  ['Kuģis', 'gaidāms ceļojums — varbūt tālu, varbūt tikai līdz vecmāmiņai, bet noteikti jauks.'],
-  ['Sirds', 'mīlestība un siltums mājās visu gadu.'],
-  ['Kaza', 'šogad tev veiksies visā, ko iesāksi ar smaidu.'],
-  ['Zirgs', 'enerģijas būs tik daudz, ka pietiks arī kaimiņiem.'],
-  ['Koks', 'stipras saknes un jauni zari — ģimene augs un zaļos.'],
-  ['Zvaigzne', 'kāds tavs sen lolots sapnis beidzot piepildīsies.'],
-  ['Zivs', 'naudiņa makā neizsīks, gluži kā zvīņas.'],
-  ['Putns', 'labas ziņas atlidos negaidīti.'],
-  ['Māja', 'mājās būs miers, prieks un pilns ledusskapis.'],
-  ['Atslēga', 'atvērsies durvis, par kurām tu pat nezināji.'],
-  ['Zvans', 'gads būs skaļš no smiekliem un labām ziņām.'],
-  ['Kalns', 'tu uzkāpsi virsotnē, no kuras paveras lielisks skats.'],
-  ['Saule', 'gaišs, silts gads ar daudzām saulainām dienām.'],
-  ['Mēness', 'mierīgas naktis un saldi sapņi.'],
-  ['Pankūka', 'pilns galds un treknas, laimīgas brokastis (Koko-pankūka — tradīcija!).'],
-  ['Ezis', 'būsi gudrs un piesardzīgs — un tieši tāpēc veiksmīgs.'],
-  ['Lācis', 'spēks un veselība — un ilga, laba ziemas guļa brīvdienās.'],
-  ['Kaķis', 'mājīgums, siltas zeķes un daudz garšīgas tējas.'],
-  ['Suns', 'uzticami draugi būs blakus, kad vajadzēs.'],
-  ['Ziedi', 'skaists, ziedošs gads un daudz iemeslu svinēt.'],
-  ['Gredzens', 'jauna apņemšanās vai svinīgs notikums ģimenē.'],
-  ['Grāmata', 'uzzināsi ko jaunu un aizraujošu — varbūt iemācīsies jaunu prasmi.'],
-  ['Mūzikas nots', 'gads būs kā laba dziesma — ar priecīgu piedziedājumu.'],
-  ['Vējdzirnavas', 'pārmaiņu vēji nesīs tikai labu.'],
-  ['Tauriņš', 'pārvērtības, pēc kurām būsi vēl skaistāks un laimīgāks.'],
-  ['Eņģelis', 'kāds vienmēr par tevi rūpēsies.'],
-  ['Dāvana', 'gaidāms patīkams pārsteigums — varbūt pat no slepenā rūķa!'],
-  ['Laiva', 'mierīgs ceļš pāri visiem viļņiem.'],
-  ['Egle', 'svētku sajūta saglabāsies visu gadu.'],
-  ['Spārni', 'tu uzdrošināsies to, par ko līdz šim tikai sapņoji.'],
-  ['Rats', 'lietas sāks ripot pašas no sevis.'],
-  ['Pakavs', 'veiksme būs tavā pusē.'],
-  ['Kronis', 'tu būsi gada karalis vai karaliene — vismaz savās mājās.'],
-  ['Pūķis', 'drosme un spēks pārvarēt jebkuru grūtību.'],
-  ['Sniegavīrs', 'jautrs, rotaļīgs gads un daudz kopīgu pastaigu.'],
-  ['Kafijas krūze', 'daudz sirsnīgu sarunu ar mīļiem cilvēkiem.'],
-];
+const FIGURE_COUNT = tin.lv.figures.length;
 
 /** Pseido-nejaušs ģenerators */
 function rng(seed: number) {
@@ -222,17 +187,19 @@ export default function TinPouring() {
   const { session } = useAuth();
   const { openRegister } = useApp();
   const { toast } = useUi();
+  const t = useT(tin);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [seed, setSeed] = useState(0);
-  const [fig, setFig] = useState<[string, string] | null>(null);
+  const [figIdx, setFigIdx] = useState<number | null>(null);
+  const fig = figIdx === null ? null : t.figures[figIdx];
   const [shared, setShared] = useState(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const pour = () => {
     const s = (Math.random() * 2 ** 31) | 0;
     setSeed(s);
-    setFig(FIGURES[nextFigureIndex(FIGURES.length)]);
+    setFigIdx(nextFigureIndex(FIGURE_COUNT));
     setShared(false);
     if (reduced) {
       setPhase('done');
@@ -251,8 +218,8 @@ export default function TinPouring() {
     }
     let raf = 0;
     const start = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / 900);
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / 900);
       drawTin(canvas.current!, seed, 0.3 + 0.7 * (1 - Math.pow(1 - p, 3)));
       if (p < 1) raf = requestAnimationFrame(step);
     };
@@ -263,9 +230,9 @@ export default function TinPouring() {
   const share = async () => {
     if (!fig) return;
     try {
-      await addWish(`🔮 Laimes liešanā man iznāca „${fig[0]}”: ${fig[1]}`);
+      await addWish(t.share(fig[0], fig[1]));
       setShared(true);
-      toast('Rezultāts ierakstīts vēlējumu sienā! 💌');
+      toast(t.shared);
     } catch (e) {
       toast(errorText(e), 'error');
     }
@@ -274,15 +241,12 @@ export default function TinPouring() {
   return (
     <div className="container section">
       <header className="page-head">
-        <p className="eyebrow">✦ Vecgada vakara tradīcija ✦</p>
+        <p className="eyebrow">{t.eyebrow}</p>
         <h1 className="display-sm">
-          Laimes <span className="gold">liešana</span>
+          {t.title1}
+          <span className="gold">{t.title2}</span>
         </h1>
-        <p className="lead">
-          Vecgada vakarā latvieši tradicionāli lej laimi: karotē izkausē alvu (mūsdienās biežāk vasku), strauji ielej aukstā ūdenī un tad pēta, kas
-          iznācis. Sacietējušo figūru pagriež pret sveces gaismu, un pēc tās ēnas uz sienas mēģina uzminēt, ko nesīs nākamais gads. Tulkot drīkst
-          ar fantāziju — un vislabāk to darīt visiem kopā.
-        </p>
+        <p className="lead">{t.lead}</p>
       </header>
 
       <div className="tin-stage glass">
@@ -290,7 +254,7 @@ export default function TinPouring() {
           {phase !== 'done' && (
             <div className="tin-anim">
               <div className="tin-bucket-art">
-                <Photo name="tin.webp" alt="Spainis ar ūdeni un karote ar izkusušu alvu" fallback={<TinBucket />} />
+                <Photo name="tin.webp" alt={t.photoAlt} fallback={<TinBucket />} />
               </div>
               {phase === 'pouring' && (
                 <div className="spoon" aria-hidden="true">
@@ -314,13 +278,14 @@ export default function TinPouring() {
               )}
             </div>
           )}
-          {phase === 'done' && <canvas ref={canvas} className="tin-canvas" role="img" aria-label={`Izlietā figūra: ${fig?.[0]}`} />}
+          {phase === 'done' && <canvas ref={canvas} className="tin-canvas" role="img" aria-label={t.figureAria(fig?.[0] || '')} />}
         </div>
 
         {phase === 'done' && fig && (
           <div className="tin-result" aria-live="polite">
             <h2>
-              Tev iznāca: <span className="gold">{fig[0]}</span>
+              {t.youGot}
+              <span className="gold">{fig[0]}</span>
             </h2>
             <p>{fig[1]}</p>
           </div>
@@ -329,29 +294,29 @@ export default function TinPouring() {
         <div className="row-actions center">
           {phase === 'idle' && (
             <button className="btn btn-gold btn-xl" onClick={pour}>
-              Liet laimi! ✨
+              {t.pour}
             </button>
           )}
           {phase === 'done' && (
             <>
               <button className="btn btn-gold" onClick={pour}>
-                Liet vēlreiz ↻
+                {t.again}
               </button>
               {session ? (
                 <button className="btn btn-ghost" onClick={() => void share()} disabled={shared}>
-                  {shared ? '✓ Ierakstīts sienā' : 'Dalīties vēlējumu sienā 💌'}
+                  {shared ? t.sharedBtn : t.shareBtn}
                 </button>
               ) : (
                 <button className="btn btn-ghost" onClick={openRegister}>
-                  Reģistrējies, lai dalītos
+                  {t.registerToShare}
                 </button>
               )}
             </>
           )}
-          {(phase === 'pouring' || phase === 'splash') && <p className="hint">Šššš… alva krīt ūdenī…</p>}
+          {(phase === 'pouring' || phase === 'splash') && <p className="hint">{t.pouring}</p>}
         </div>
       </div>
-      <p className="fine center">Tikai izklaidei. Īstā laime ir pie svētku galda ar ģimeni.</p>
+      <p className="fine center">{t.fine}</p>
     </div>
   );
 }

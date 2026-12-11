@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PRESET_IDS, PRESET_NAMES, ElfAvatar } from './ElfAvatar';
+import { PRESET_IDS, ElfAvatar } from './ElfAvatar';
+import { useT } from '../i18n';
+import gifts from '../i18n/gifts';
 import { supabase, isConfigured } from '../lib/supabase';
 import { fetchTakenAvatars } from '../lib/data';
 
@@ -55,15 +57,17 @@ export function AvatarPicker({
   taken: string[] | null;
 }) {
   const shown = value || current || null;
+  const t = useT(gifts);
   return (
     <div className="avatar-picker">
       <div className="avatar-current">
         <ElfAvatar url={shown} size={96} />
         <p className="hint avatar-explain">
-          <strong>Izvēlies savu rūķi!</strong> Tavs rūķis ir slepens, tāpēc neviens nezinās, kurš slēpjas aiz tā.
+          <strong>{t.pickTitle}</strong>
+          {t.pickText}
         </p>
       </div>
-      <div className="preset-grid" role="radiogroup" aria-label="Gatavie rūķu avatāri">
+      <div className="preset-grid" role="radiogroup" aria-label={t.presetGroup}>
         {PRESET_IDS.map((id, i) => {
           const isTaken = !!taken?.includes(id) && id !== current;
           const sel = shown === id;
@@ -74,8 +78,8 @@ export function AvatarPicker({
               role="radio"
               aria-checked={sel}
               disabled={isTaken}
-              aria-label={PRESET_NAMES[i] + (isTaken ? ' (aizņemts)' : '')}
-              title={isTaken ? `${PRESET_NAMES[i]} — jau aizņemts` : PRESET_NAMES[i]}
+              aria-label={t.presets[i] + (isTaken ? t.takenSuffix : '')}
+              title={isTaken ? t.takenTitle(t.presets[i]) : t.presets[i]}
               className={'preset' + (sel ? ' selected' : '') + (isTaken ? ' taken' : '')}
               onClick={() => onChange(id)}
             >
@@ -85,7 +89,7 @@ export function AvatarPicker({
           );
         })}
       </div>
-      {!taken && <p className="hint">Pārbauda, kuri rūķi ir brīvi…</p>}
+      {!taken && <p className="hint">{t.checkingFree}</p>}
     </div>
   );
 }

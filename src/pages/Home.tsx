@@ -8,6 +8,10 @@ import { useAuth } from '../lib/AuthContext';
 import { LinkOrText, Modal, Spinner, useUi } from '../lib/ui';
 import { Claim, Elf, Gift, Profile, claimGift, errorText, fetchBoard, unclaimGift } from '../lib/data';
 import { supabase, isConfigured } from '../lib/supabase';
+import { useMemberNameOf } from '../components/FamilyClaim';
+import { useT } from '../i18n';
+import home from '../i18n/home';
+import errors from '../i18n/errors';
 
 interface Board {
   profiles: Profile[];
@@ -74,6 +78,8 @@ export default function Home() {
   const { board, error, reload } = useBoard();
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const uid = session?.user?.id;
+  const t = useT(home);
+  const nameOf = useMemberNameOf();
 
   const lists = useMemo(() => {
     if (!board) return [];
@@ -100,46 +106,42 @@ export default function Home() {
           <Photo name="hero.webp" alt="" fallback={<HeroScene />} className="hero-photo" />
         </div>
         <div className="hero-content container">
-          <p className="eyebrow">✦ Ģimenes vēlmju saraksti · 2027 ✦</p>
+          <p className="eyebrow">{t.eyebrow}</p>
           <h1 className="display">
-            Jaunais gads ar <span className="gold">KokoTeam</span>
+            {t.titleBefore}
+            <span className="gold">KokoTeam</span>
+            {t.titleAfter}
           </h1>
           <Countdown />
           <ol className="steps-3">
             <li className="glass">
               <span className="step-n">1</span>
-              <span>
-                <strong>Ieraksti vēlmes</strong> — ko tu šogad sapņo saņemt
-              </span>
+              <span>{t.step1}</span>
             </li>
             <li className="glass">
               <span className="step-n">2</span>
-              <span>
-                <strong>Izvēlies</strong>, kam būsi slepenais rūķis
-              </span>
+              <span>{t.step2}</span>
             </li>
             <li className="glass">
               <span className="step-n">3</span>
-              <span>
-                <strong>Klusē kā rūķis</strong> līdz Jaunajam gadam 🤫
-              </span>
+              <span>{t.step3}</span>
             </li>
           </ol>
           <div className="hero-buttons">
             {session ? (
               <a className="btn btn-gold btn-lg" href="#/profils">
-                Labot savas vēlmes <span aria-hidden="true">→</span>
+                {t.editWishes} <span aria-hidden="true">→</span>
               </a>
             ) : (
               <button className="btn btn-gold btn-lg" onClick={openRegister}>
-                Pievieno savas vēlmes <span aria-hidden="true">→</span>
+                {t.addWishes} <span aria-hidden="true">→</span>
               </button>
             )}
             <button
               className="btn btn-ghost btn-lg"
               onClick={() => document.getElementById('saraksti')?.scrollIntoView({ behavior: 'smooth' })}
             >
-              Skatīt sarakstus <span aria-hidden="true">↓</span>
+              {t.viewLists} <span aria-hidden="true">↓</span>
             </button>
           </div>
         </div>
@@ -148,16 +150,17 @@ export default function Home() {
       <section id="saraksti" className="container section lists-section">
         <div className="section-head">
           <div className="elf-badge">
-            <Photo name="elf.webp" alt="Slepenais rūķis ar pirkstu pie lūpām" fallback={<SecretElf />} />
+            <Photo name="elf.webp" alt={t.elfAlt} fallback={<SecretElf />} />
           </div>
           <div>
             <h2 className="h2">
-              Dāvanu <span className="gold">saraksti</span>
+              {t.listsTitle1}
+              <span className="gold">{t.listsTitle2}</span>
             </h2>
             <p className="muted">
               {session
-                ? 'Pie citu vēlmēm vari kļūt par slepeno rūķi. Pie savām rūķus neredzēsi — lai paliek pārsteigums!'
-                : 'Lai kļūtu par slepeno rūķi, reģistrējies vai ieej savā profilā.'}
+                ? t.introIn
+                : t.introOut}
             </p>
           </div>
         </div>
@@ -166,17 +169,17 @@ export default function Home() {
           <div className="form-error" role="alert">
             {error}{' '}
             <button className="btn btn-ghost btn-sm" onClick={() => void reload()}>
-              Mēģināt vēlreiz
+              {t.retry}
             </button>
           </div>
         )}
         {!board && !error && <ListSkeleton />}
         {board && lists.length === 0 && (
           <div className="empty glass">
-            <p className="empty-big">Vēl neviens nav ierakstījis savas vēlmes. Esi pirmais!</p>
+            <p className="empty-big">{t.empty}</p>
             {!session && (
               <button className="btn btn-gold" onClick={openRegister}>
-                Pievieno savas vēlmes →
+                {t.addWishesArrow}
               </button>
             )}
           </div>
@@ -185,6 +188,7 @@ export default function Home() {
           <GiftList
             key={profile.id}
             profile={profile}
+            ownerName={nameOf(profile.id, profile.real_name || t.noName)}
             gifts={gifts}
             mine={profile.id === uid}
             loggedIn={!!session}
@@ -207,7 +211,7 @@ export default function Home() {
 function ListSkeleton() {
   return (
     <div className="gift-list glass" aria-busy="true">
-      <Spinner label="Ielādē dāvanu sarakstus…" />
+      <Spinner label={useT(home).loadingLists} />
       {[0, 1, 2].map((i) => (
         <div key={i} className="skeleton-row">
           <span className="sk sk-text" />
@@ -221,6 +225,7 @@ function ListSkeleton() {
 
 function GiftList({
   profile,
+  ownerName,
   gifts,
   mine,
   loggedIn,
@@ -231,6 +236,7 @@ function GiftList({
   reload,
 }: {
   profile: Profile;
+  ownerName: string;
   gifts: Gift[];
   mine: boolean;
   loggedIn: boolean;
@@ -241,46 +247,47 @@ function GiftList({
   reload: () => Promise<void>;
 }) {
   const showElves = loggedIn && !mine;
+  const t = useT(home);
   return (
     <article className={'gift-list glass' + (mine ? ' mine' : '')} id={mine ? 'my-list' : undefined} aria-labelledby={'list-' + profile.id}>
       <header className="gift-list-head">
-        {mine && <span className="tag-mine">Tavs saraksts</span>}
+        {mine && <span className="tag-mine">{t.yourList}</span>}
         <h3 id={'list-' + profile.id}>
-          <span className="gold">{profile.real_name || 'Bez vārda'}</span> <span className="dreams">šajā gadā sapņo Jaunajā gadā saņemt:</span>
+          <span className="gold">{ownerName}</span> <span className="dreams">{t.dreams}</span>
         </h3>
       </header>
       <table className={'gift-table' + (showElves ? ' with-elves' : '')}>
         <thead>
           <tr>
-            <th scope="col">Dāvana</th>
-            <th scope="col">Bilde</th>
-            <th scope="col">Kur iegādāties / padoms</th>
-            {showElves && <th scope="col">Slepenais rūķis</th>}
+            <th scope="col">{t.colGift}</th>
+            <th scope="col">{t.colImage}</th>
+            <th scope="col">{t.colWhere}</th>
+            {showElves && <th scope="col">{t.colElf}</th>}
           </tr>
         </thead>
         <tbody>
           {gifts.map((g) => (
             <tr key={g.id}>
-              <td data-label="Dāvana" className="gift-title">
+              <td data-label={t.colGift} className="gift-title">
                 <span className="pre-wrap">{g.title}</span>
               </td>
-              <td data-label="Bilde" className="gift-img">
+              <td data-label={t.colImage} className="gift-img">
                 {g.image_url ? (
-                  <button className="thumb-btn" onClick={() => onImage({ src: g.image_url!, alt: g.title })} aria-label={`Palielināt bildi: ${g.title}`}>
+                  <button className="thumb-btn" onClick={() => onImage({ src: g.image_url!, alt: g.title })} aria-label={t.enlarge(g.title)}>
                     <img src={g.image_url} alt={g.title} loading="lazy" />
                   </button>
                 ) : (
-                  <span className="muted no-img" aria-label="Nav bildes">
+                  <span className="muted no-img" aria-label={t.noImage}>
                     🎁
                   </span>
                 )}
               </td>
-              <td data-label="Kur iegādāties" className="gift-link">
+              <td data-label={t.colWhereShort} className="gift-link">
                 <LinkOrText value={g.link_or_tip} />
               </td>
               {showElves && (
-                <td data-label="Slepenais rūķis" className="gift-elf">
-                  <ElfCell gift={g} owner={profile} claim={claimByGift.get(g.id)} elfById={elfById} myElfId={myElfId} reload={reload} />
+                <td data-label={t.colElf} className="gift-elf">
+                  <ElfCell gift={g} ownerName={ownerName} claim={claimByGift.get(g.id)} elfById={elfById} myElfId={myElfId} reload={reload} />
                 </td>
               )}
             </tr>
@@ -293,14 +300,14 @@ function GiftList({
 
 function ElfCell({
   gift,
-  owner,
+  ownerName,
   claim,
   elfById,
   myElfId,
   reload,
 }: {
   gift: Gift;
-  owner: Profile;
+  ownerName: string;
   claim: Claim | undefined;
   elfById: Map<string, Elf>;
   myElfId: string | null;
@@ -308,25 +315,23 @@ function ElfCell({
 }) {
   const { confirm, toast } = useUi();
   const [busy, setBusy] = useState(false);
+  const t = useT(home);
+  const te = useT(errors);
 
   const doClaim = async () => {
     const ok = await confirm({
-      title: 'Kļūt par slepeno rūķi?',
-      text: (
-        <>
-          Tu apņemies sagādāt <strong>{owner.real_name}</strong> dāvanu „{gift.title}”. Pārējie redzēs tavu rūķa vārdu, bet {owner.real_name} — ne. 🤫
-        </>
-      ),
-      confirmText: 'Jā, es būšu rūķis!',
+      title: t.claimTitle,
+      text: t.claimText(ownerName, gift.title),
+      confirmText: t.claimConfirm,
     });
     if (!ok) return;
     setBusy(true);
     try {
       await claimGift(gift.id);
-      toast('Lieliski! Dāvana ir tavā pirkšanas sarakstā. 🎁');
+      toast(t.claimed);
     } catch (e) {
       const msg = errorText(e);
-      toast(msg === 'Kāds rūķis bija ātrāks!' ? 'Kāds rūķis bija ātrāks! 🏃' : msg, 'error');
+      toast(msg === te.duplicate ? t.faster : msg, 'error');
     } finally {
       setBusy(false);
       await reload();
@@ -335,16 +340,16 @@ function ElfCell({
 
   const doUnclaim = async () => {
     const ok = await confirm({
-      title: 'Atteikties no dāvanas?',
-      text: <>Dāvana „{gift.title}” atkal būs brīva visiem rūķiem.</>,
-      confirmText: 'Atteikties',
+      title: t.unclaimTitle,
+      text: t.unclaimText(gift.title),
+      confirmText: t.unclaim,
       danger: true,
     });
     if (!ok) return;
     setBusy(true);
     try {
       await unclaimGift(gift.id);
-      toast('Tu vairs neesi šīs dāvanas rūķis.', 'info');
+      toast(t.unclaimed, 'info');
     } catch (e) {
       toast(errorText(e), 'error');
     } finally {
@@ -356,7 +361,7 @@ function ElfCell({
   if (!claim) {
     return (
       <button className="btn btn-gold btn-sm claim-btn" onClick={doClaim} disabled={busy || !myElfId}>
-        {busy ? '…' : 'Kļūt par slepeno rūķi'}
+        {busy ? '…' : t.claimBtn}
       </button>
     );
   }
@@ -366,12 +371,12 @@ function ElfCell({
     <div className={'elf-taken' + (isMe ? ' me' : '')}>
       <ElfAvatar url={elf?.avatar_url} name={elf?.elf_name} size={36} />
       <span className="elf-name">
-        {elf?.elf_name || 'Rūķis'}
-        {isMe && <small> (tu)</small>}
+        {elf?.elf_name || t.elf}
+        {isMe && <small>{t.you}</small>}
       </span>
       {isMe && (
         <button className="btn btn-ghost btn-xs" onClick={doUnclaim} disabled={busy}>
-          Atteikties
+          {t.unclaim}
         </button>
       )}
     </div>

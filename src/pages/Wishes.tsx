@@ -8,6 +8,8 @@ import { Photo } from '../components/Photo';
 import { WishWallArt } from '../components/Art';
 import { useApp } from '../components/Layout';
 import { AstroNoteBody } from '../components/NumerologyCalc';
+import { useT } from '../i18n';
+import wd from '../i18n/wishes';
 
 const COLORS = ['note-yellow', 'note-pink', 'note-blue', 'note-green', 'note-cream'];
 
@@ -15,6 +17,7 @@ export default function Wishes() {
   const { session, account } = useAuth();
   const { openRegister } = useApp();
   const { toast, confirm } = useUi();
+  const tw = useT(wd);
   const [wishes, setWishes] = useState<Wish[] | null>(null);
   const [elves, setElves] = useState<Elf[]>([]);
   const [text, setText] = useState('');
@@ -56,7 +59,7 @@ export default function Wishes() {
     try {
       await addWish(t);
       setText('');
-      toast('Vēlējums piesprausts pie sienas! 💌');
+      toast(tw.pinned);
       await load();
     } catch (err) {
       toast(errorText(err), 'error');
@@ -66,7 +69,7 @@ export default function Wishes() {
   };
 
   const remove = async (w: Wish) => {
-    const ok = await confirm({ title: 'Dzēst vēlējumu?', confirmText: 'Dzēst', danger: true });
+    const ok = await confirm({ title: tw.delTitle, confirmText: tw.del, danger: true });
     if (!ok) return;
     try {
       await deleteWish(w.id);
@@ -79,13 +82,14 @@ export default function Wishes() {
   return (
     <div className="container section">
       <header className="page-head">
-        <p className="eyebrow">✦ Visai ģimenei ✦</p>
+        <p className="eyebrow">{tw.eyebrow}</p>
         <h1 className="display-sm">
-          Vēlējumu <span className="gold">siena</span>
+          {tw.title1}
+          <span className="gold">{tw.title2}</span>
         </h1>
-        <p className="lead">Uzraksti siltu vēlējumu visai KokoTeam ģimenei Jaunajam 2027. gadam.</p>
+        <p className="lead">{tw.lead}</p>
         <div className="wall-art">
-          <Photo name="wishes.webp" alt="Koka siena ar virtenēm un piespraustām kartītēm" fallback={<WishWallArt />} />
+          <Photo name="wishes.webp" alt={tw.photoAlt} fallback={<WishWallArt />} />
         </div>
       </header>
 
@@ -94,31 +98,32 @@ export default function Wishes() {
           <div className="wish-form-who">
             <ElfAvatar url={account?.avatar_url} name={account?.elf_name || ''} size={44} />
             <span>
-              Raksta <strong>{account?.elf_name}</strong>
+              {tw.writes}
+              <strong>{account?.elf_name}</strong>
             </span>
           </div>
           <label className="sr-only" htmlFor="wish-text">
-            Tavs vēlējums
+            {tw.yourWish}
           </label>
-          <AutoTextarea id="wish-text" value={text} maxLength={MAX_WISH} onChange={(e) => setText(e.target.value.slice(0, MAX_WISH))} placeholder="Lai 2027. gadā…" />
+          <AutoTextarea id="wish-text" value={text} maxLength={MAX_WISH} onChange={(e) => setText(e.target.value.slice(0, MAX_WISH))} placeholder={tw.placeholder} />
           <div className="field-row">
             <span className="counter">
               {text.length}/{MAX_WISH}
             </span>
             <button className="btn btn-gold" disabled={busy || !text.trim()}>
-              {busy ? 'Piesprauž…' : 'Piespraust vēlējumu →'}
+              {busy ? tw.pinning : tw.pin}
             </button>
           </div>
         </form>
       ) : (
         <div className="glass wish-login">
-          <p>Lai uzrakstītu vēlējumu, ieej savā profilā vai reģistrējies.</p>
+          <p>{tw.loginText}</p>
           <div className="row-actions">
             <a className="btn btn-ghost" href="#/profils">
-              Ieiet
+              {tw.login}
             </a>
             <button className="btn btn-gold" onClick={openRegister}>
-              Reģistrēties
+              {tw.register}
             </button>
           </div>
         </div>
@@ -128,7 +133,7 @@ export default function Wishes() {
       {!wishes && !error && <Spinner />}
       {wishes && wishes.length === 0 && (
         <div className="empty glass">
-          <p className="empty-big">Siena vēl ir tukša. Uzraksti pirmo vēlējumu!</p>
+          <p className="empty-big">{tw.empty}</p>
         </div>
       )}
       <div className="wall">
@@ -143,7 +148,7 @@ export default function Wishes() {
             const elf = elfById.get(w.elf_id);
             const mine = !!account?.elf_id && w.elf_id === account.elf_id;
             const del = (mine || account?.is_admin) && (
-              <button className="note-del" onClick={() => void remove(w)} aria-label="Dzēst vēlējumu" title="Dzēst">
+              <button className="note-del" onClick={() => void remove(w)} aria-label={tw.delAria} title={tw.del}>
                 ×
               </button>
             );
@@ -151,7 +156,7 @@ export default function Wishes() {
               return (
                 <li key={w.id} className="note note-astro" style={{ ['--rot' as string]: `${((i * 37) % 5) - 2}deg` }}>
                   <span className="pin" aria-hidden="true" />
-                  <AstroNoteBody elfName={elf?.elf_name || 'rūķa'} avatar={elf?.avatar_url} text={w.text} />
+                  <AstroNoteBody elfName={elf?.elf_name || tw.elfGen} avatar={elf?.avatar_url} text={w.text} />
                   <div className="note-foot astro-foot">
                     <small>{formatDate(w.created_at)}</small>
                     {del}
@@ -166,7 +171,7 @@ export default function Wishes() {
                 <div className="note-foot">
                   <ElfAvatar url={elf?.avatar_url} name={elf?.elf_name} size={32} />
                   <span>
-                    <strong>{elf?.elf_name || 'Rūķis'}</strong>
+                    <strong>{elf?.elf_name || tw.elf}</strong>
                     <small>{formatDate(w.created_at)}</small>
                   </span>
                   {del}

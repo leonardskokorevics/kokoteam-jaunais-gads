@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+import errors from '../i18n/errors';
 import { supabase, MAX_GIFTS } from './supabase';
 import { resizeToWebp } from './image';
 
@@ -99,33 +101,31 @@ export function newDraft(): GiftDraft {
 }
 
 // ----------------------------------------------------------------------
-//  Kļūdu paziņojumi latviski
+//  Kļūdu paziņojumi (teksti: src/i18n/errors.ts)
 // ----------------------------------------------------------------------
 export function errorText(err: unknown): string {
+  const e = tr(errors);
   const anyErr = err as { message?: string; code?: string; status?: number } | null;
   const msg = anyErr?.message || String(err || '');
   const code = anyErr?.code;
-  if (/Failed to fetch|NetworkError|Load failed|network/i.test(msg))
-    return 'Neizdevās sazināties ar serveri. Pārbaudi interneta savienojumu un mēģini vēlreiz.';
-  if (/elves_avatar_unique/.test(msg)) return 'Šo rūķi tikko izvēlējās kāds cits. Izvēlies citu!';
-  if (/elves_avatar_preset|INVALID_AVATAR/.test(msg)) return 'Izvēlies kādu no gatavajiem rūķiem.';
-  if (code === '23505') return 'Kāds rūķis bija ātrāks!';
-  if (/GIFT_LIMIT/.test(msg)) return '15 vēlmes ir maksimums, pat rūķiem ir robežas!';
-  if (/NOT_ADMIN/.test(msg)) return 'Šo var darīt tikai administrators.';
-  if (/MEMBER_TAKEN/.test(msg)) return 'Šis vārds jau ir aizņemts. Izvēlies citu vai prasi administratoram.';
-  if (/ALREADY_BOUND/.test(msg)) return 'Šis konts jau ir piesaistīts citam vārdam.';
-  if (/NO_SELF_VOTE/.test(msg)) return 'Par sevi balsot nevar. 😉';
-  if (/VOTING_CLOSED/.test(msg)) return 'Balsošana ir slēgta.';
-  if (/NOT_A_FAMILY_MEMBER/.test(msg)) return 'Tavs konts vēl nav piesaistīts ģimenes sarakstam. Prasi administratoram.';
-  if (/family_members_name_unique/.test(msg)) return 'Šāds vārds sarakstā jau ir.';
-  if (/Invalid login credentials/i.test(msg))
-    return 'Rūķa vārds vai parole nav pareizi. Ja esi aizmirsis, prasi administratoram.';
-  if (/already registered|already exists/i.test(msg)) return 'Šāds rūķa vārds jau ir aizņemts. Izdomā citu!';
-  if (/Database error saving new user/i.test(msg)) return 'Šāds rūķa vārds jau ir aizņemts. Izdomā citu!';
-  if (/rate limit/i.test(msg)) return 'Pārāk daudz mēģinājumu. Pagaidi minūti un mēģini vēlreiz.';
-  if (/row-level security|permission denied/i.test(msg)) return 'Tev nav atļaujas to darīt.';
-  if (/JWT|session/i.test(msg)) return 'Sesija beigusies. Lūdzu, pieslēdzies vēlreiz.';
-  return 'Kaut kas nogāja greizi: ' + msg;
+  if (/Failed to fetch|NetworkError|Load failed|network/i.test(msg)) return e.network;
+  if (/elves_avatar_unique/.test(msg)) return e.avatarTaken;
+  if (/elves_avatar_preset|INVALID_AVATAR/.test(msg)) return e.avatarInvalid;
+  if (/family_members_name_unique/.test(msg)) return e.nameExists;
+  if (code === '23505') return e.duplicate;
+  if (/GIFT_LIMIT/.test(msg)) return e.giftLimit;
+  if (/NOT_ADMIN/.test(msg)) return e.notAdmin;
+  if (/MEMBER_TAKEN/.test(msg)) return e.memberTaken;
+  if (/ALREADY_BOUND/.test(msg)) return e.alreadyBound;
+  if (/NO_SELF_VOTE/.test(msg)) return e.noSelfVote;
+  if (/VOTING_CLOSED/.test(msg)) return e.votingClosed;
+  if (/NOT_A_FAMILY_MEMBER/.test(msg)) return e.notFamily;
+  if (/Invalid login credentials/i.test(msg)) return e.badLogin;
+  if (/already registered|already exists|Database error saving new user/i.test(msg)) return e.elfTaken;
+  if (/rate limit/i.test(msg)) return e.rateLimit;
+  if (/row-level security|permission denied/i.test(msg)) return e.forbidden;
+  if (/JWT|session/i.test(msg)) return e.session;
+  return e.generic + msg;
 }
 
 // ----------------------------------------------------------------------
@@ -340,6 +340,7 @@ export async function adminDeleteUser(userId: string) {
 export interface FamilyMember {
   id: string;
   display_name: string;
+  display_name_ru: string | null;
   position: number;
   user_id: string | null;
 }
@@ -347,7 +348,7 @@ export interface FamilyMember {
 export async function fetchFamily(): Promise<FamilyMember[]> {
   const { data, error } = await supabase
     .from('family_members')
-    .select('id, display_name, position, user_id')
+    .select('id, display_name, display_name_ru, position, user_id')
     .order('position')
     .order('created_at');
   if (error) throw error;
@@ -363,6 +364,10 @@ export async function adminAddMember(name: string) {
 }
 export async function adminRenameMember(id: string, name: string) {
   const { error } = await supabase.rpc('admin_rename_member', { p_member: id, p_name: name.trim().normalize('NFC') });
+  if (error) throw error;
+}
+export async function adminSetMemberRu(id: string, nameRu: string) {
+  const { error } = await supabase.rpc('admin_set_member_ru', { p_member: id, p_name_ru: nameRu.trim().normalize('NFC') });
   if (error) throw error;
 }
 export async function adminUnbindMember(id: string) {
@@ -385,6 +390,7 @@ export interface AwardResult {
   nomination_id: number;
   candidate_member_id: string;
   display_name: string;
+  display_name_ru: string | null;
   votes: number;
 }
 export async function fetchMyVotes(): Promise<Vote[]> {

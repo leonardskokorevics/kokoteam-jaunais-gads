@@ -1,22 +1,19 @@
 /* 10 jautri, iepriekš uzzīmēti rūķu avatāri + avatāra attēlošana (rūķi ir anonīmi — tikai gatavie avatāri) */
 
+import { useT } from '../i18n';
+import gifts from '../i18n/gifts';
+
 const PRESETS = [
-  { bg: '#e5484d', hat: '#2f7d55', skin: '#f8d2b8', beard: '#fff', name: 'Zaļcepure' },
-  { bg: '#2f7d55', hat: '#e5484d', skin: '#f3c1a0', beard: '#fff', name: 'Sarkancepure' },
-  { bg: '#7ab8ff', hat: '#f5c451', skin: '#f8d2b8', beard: '#f2e3c6', name: 'Zelta rūķis' },
-  { bg: '#f5c451', hat: '#5b3fd1', skin: '#d9a07a', beard: '#fff', name: 'Violetais' },
-  { bg: '#5b3fd1', hat: '#e5484d', skin: '#f8d2b8', beard: '#e8e8e8', name: 'Brillainais' },
-  { bg: '#f08a24', hat: '#142a5c', skin: '#c88b62', beard: '#fff', name: 'Naksnīgais' },
+  { bg: '#e5484d', hat: '#2f7d55', skin: '#f8d2b8', beard: '#fff' },
+  { bg: '#2f7d55', hat: '#e5484d', skin: '#f3c1a0', beard: '#fff' },
+  { bg: '#7ab8ff', hat: '#f5c451', skin: '#f8d2b8', beard: '#f2e3c6' },
+  { bg: '#f5c451', hat: '#5b3fd1', skin: '#d9a07a', beard: '#fff' },
+  { bg: '#5b3fd1', hat: '#e5484d', skin: '#f8d2b8', beard: '#e8e8e8' },
+  { bg: '#f08a24', hat: '#142a5c', skin: '#c88b62', beard: '#fff' },
 ];
 
-export const PRESET_NAMES = [
-  ...PRESETS.map((p) => p.name),
-  'Ziemeļbriežu rūķis',
-  'Rūķe ar bizēm',
-  'Mūzikas rūķis',
-  'Zvaigžņu rūķis',
-];
-export const PRESET_IDS = PRESET_NAMES.map((_, i) => `preset:${i + 1}`);
+/** Avatāru nosaukumi abās valodās: src/i18n/gifts.ts → presets */
+export const PRESET_IDS = Array.from({ length: PRESETS.length + 4 }, (_, i) => `preset:${i + 1}`);
 
 const SKIN = '#f8d2b8';
 const EYE = '#2b1d12';
@@ -199,9 +196,10 @@ export function PresetElf({ n }: { n: number }) {
 /** Rūķa avatārs — vienmēr apaļš. url ir "preset:N"; citas vērtības (vecs foto) netiek rādītas. */
 export function ElfAvatar({ url, name, size = 40 }: { url: string | null | undefined; name?: string; size?: number }) {
   const style = { width: size, height: size };
+  const t = useT(gifts);
   if (url && url.startsWith('preset:')) {
     return (
-      <span className="avatar" style={style} role="img" aria-label={name ? `Rūķa ${name} bilde` : 'Rūķa bilde'}>
+      <span className="avatar" style={style} role="img" aria-label={name ? t.avatarOf(name) : t.avatar}>
         <PresetElf n={Number(url.split(':')[1]) || 1} />
       </span>
     );

@@ -17,7 +17,15 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-ext-700.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-ext-800.css';
+import '@fontsource/playfair-display/cyrillic-700.css';
+import '@fontsource/playfair-display/cyrillic-800.css';
+import '@fontsource/nunito/cyrillic-400.css';
+import '@fontsource/nunito/cyrillic-600.css';
+import '@fontsource/nunito/cyrillic-700.css';
+import '@fontsource/nunito/cyrillic-800.css';
 import './styles/global.css';
+import { LangProvider, useT } from './i18n';
+import common from './i18n/common';
 
 const About = lazy(() => import('./pages/About'));
 const Year2026 = lazy(() => import('./pages/Year2026'));
@@ -30,10 +38,11 @@ const Awards = lazy(() => import('./pages/Awards'));
 const wrap = (el: React.ReactNode) => <Suspense fallback={<div className="container section"><Spinner /></div>}>{el}</Suspense>;
 
 function NotFound() {
+  const t = useT(common);
   return (
     <div className="container section center">
-      <h1 className="h2">Šī lapa ir pazudusi sniegā ❄️</h1>
-      <a className="btn btn-gold" href="#/">Uz sākumu →</a>
+      <h1 className="h2">{t.notFound}</h1>
+      <a className="btn btn-gold" href="#/">{t.toHome}</a>
     </div>
   );
 }
@@ -58,10 +67,12 @@ const router = createHashRouter([
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <UiProvider>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </UiProvider>
+    <LangProvider>
+      <UiProvider>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </UiProvider>
+    </LangProvider>
   </StrictMode>,
 );

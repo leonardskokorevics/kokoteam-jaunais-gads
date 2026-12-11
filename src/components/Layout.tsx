@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
 import { Logo } from './Logo';
@@ -9,16 +9,38 @@ import { useAuth } from '../lib/AuthContext';
 import { useUi } from '../lib/ui';
 import { isConfigured } from '../lib/supabase';
 import { RegistrationModal } from './Registration';
+import { Lang, useLang, useT } from '../i18n';
+import common from '../i18n/common';
 
-const NAV = [
-  { to: '/', label: 'Dāvanu saraksts', end: true },
-  { to: '/par-koko', label: 'Par Koko' },
-  { to: '/aizejosais-gads', label: 'Aizejošais gads' },
-  { to: '/nakamais-gads', label: 'Nākamais gads' },
-  { to: '/gada-balvas', label: 'Gada balvas' },
-  { to: '/laimes-liesana', label: 'Laimes liešana' },
-  { to: '/velejumu-siena', label: 'Vēlējumu siena' },
+const NAV: { to: string; key: keyof (typeof common)['lv']['nav']; end?: boolean }[] = [
+  { to: '/', key: 'home', end: true },
+  { to: '/par-koko', key: 'about' },
+  { to: '/aizejosais-gads', key: 'year2026' },
+  { to: '/nakamais-gads', key: 'year2027' },
+  { to: '/gada-balvas', key: 'awards' },
+  { to: '/laimes-liesana', key: 'tin' },
+  { to: '/velejumu-siena', key: 'wishes' },
 ];
+
+/** LV | RU valodas pārslēdzējs */
+export function LangSwitch({ className = '' }: { className?: string }) {
+  const { lang, setLang } = useLang();
+  const t = useT(common);
+  const btn = (l: Lang, label: string) => (
+    <button type="button" className={'lang-btn' + (lang === l ? ' active' : '')} aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
+      {label}
+    </button>
+  );
+  return (
+    <div className={'lang-switch ' + className} role="group" aria-label={t.langGroup}>
+      {btn('lv', 'LV')}
+      <span className="lang-sep" aria-hidden="true">
+        |
+      </span>
+      {btn('ru', 'RU')}
+    </div>
+  );
+}
 
 interface AppUi {
   openRegister: () => void;
@@ -41,6 +63,48 @@ export function Layout() {
     return !reducedMotion();
   });
   const loc = useLocation();
+  const t = useT(common);
+  const { lang } = useLang();
+
+  // Ja izvēlne galvenē neietilpst (krieviski teksti garāki), rādām "hamburgeru".
+  const innerRef = useRef<HTMLDivElement>(null);
+  const need = useRef(0);
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
+  const measure = useCallback(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    if (window.innerWidth <= 900) {
+      setCompact(true);
+      return;
+    }
+    setCompact((c) => {
+      if (!c) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          need.current = el.scrollWidth;
+          return true;
+        }
+        return false;
+      }
+      return el.clientWidth < need.current;
+    });
+  }, []);
+  // pēc valodas / ieiešanas maiņas mērām no jauna pilno galveni
+  useLayoutEffect(() => {
+    need.current = 0;
+    setCompact(window.innerWidth <= 900);
+  }, [lang, session, account?.elf_name]);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    document.fonts?.ready.then(() => {
+      need.current = 0;
+      setCompact(window.innerWidth <= 900);
+    });
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+  useEffect(() => {
+    if (!compact) setMenuOpen(false);
+  }, [compact]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -59,12 +123,9 @@ export function Layout() {
     bs.width = '100%';
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
     document.addEventListener('keydown', onKey);
-    const t = setTimeout(() => document.querySelector<HTMLElement>('#mobile-menu [data-autofocus]')?.focus(), 30);
-    const mq = window.matchMedia('(min-width: 1381px)');
-    const onMq = () => mq.matches && setMenuOpen(false);
-    mq.addEventListener('change', onMq);
+    const tm = setTimeout(() => document.querySelector<HTMLElement>('#mobile-menu [data-autofocus]')?.focus(), 30);
     return () => {
-      clearTimeout(t);
+      clearTimeout(tm);
       bs.position = '';
       bs.top = '';
       bs.left = '';
@@ -72,7 +133,6 @@ export function Layout() {
       bs.width = '';
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       document.removeEventListener('keydown', onKey);
-      mq.removeEventListener('change', onMq);
     };
   }, [menuOpen]);
 
@@ -84,67 +144,68 @@ export function Layout() {
   };
 
   const doSignOut = async () => {
-    const ok = await confirm({ title: 'Iziet no profila?', text: 'Lai atkal ieietu, vajadzēs rūķa vārdu un paroli.', confirmText: 'Iziet' });
+    const ok = await confirm({ title: t.logoutConfirm.title, text: t.logoutConfirm.text, confirmText: t.logoutConfirm.confirm, cancelText: t.cancel });
     if (!ok) return;
     await signOut();
-    toast('Uz redzēšanos, rūķi! 👋', 'info');
+    toast(t.bye, 'info');
   };
 
   return (
     <AppCtx.Provider value={{ openRegister: () => setRegisterOpen(true) }}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
-        Pāriet uz saturu
+        {t.skip}
       </a>
       <Snow enabled={snow} />
-      <header className="site-header">
-        <div className="header-inner">
-          <Link to="/" className="logo-link" aria-label="KokoTeam New Year 2027 — sākums">
+      <header className={'site-header' + (compact ? ' compact' : '')}>
+        <div className="header-inner" ref={innerRef}>
+          <Link to="/" className="logo-link" aria-label={t.logoHome}>
             <Logo />
           </Link>
-          <nav className="main-nav" aria-label="Galvenā izvēlne">
+          <nav className="main-nav" aria-label={t.mainNav}>
             <ul className="nav-pill">
               {NAV.map((n) => (
                 <li key={n.to}>
                   <NavLink to={n.to} end={n.end}>
-                    {n.label}
+                    {t.nav[n.key]}
                   </NavLink>
                 </li>
               ))}
             </ul>
           </nav>
           <div className="header-actions">
+            <LangSwitch className="header-lang" />
             <button
               className="icon-btn"
               onClick={toggleSnow}
               aria-pressed={snow}
-              title={snow ? 'Izslēgt sniegu' : 'Ieslēgt sniegu'}
-              aria-label={snow ? 'Izslēgt sniegu' : 'Ieslēgt sniegu'}
+              title={snow ? t.snowOff : t.snowOn}
+              aria-label={snow ? t.snowOff : t.snowOn}
             >
               {snow ? '❄️' : '🌙'}
             </button>
             {session ? (
               <>
-                <Link to="/profils" className="user-chip" title="Mans profils">
+                <Link to="/profils" className="user-chip" title={t.myProfile}>
                   <ElfAvatar url={account?.avatar_url} name={account?.elf_name || ''} size={34} />
-                  <span className="user-chip-name">{account?.elf_name || 'Mans profils'}</span>
+                  <span className="user-chip-name">{account?.elf_name || t.myProfile}</span>
                 </Link>
                 <button className="btn btn-ghost btn-sm hide-xs" onClick={doSignOut}>
-                  Iziet
+                  {t.logout}
                 </button>
               </>
             ) : (
               <>
                 <Link to="/profils" className="btn btn-ghost btn-sm">
-                  Mans profils
+                  {t.myProfile}
                 </Link>
                 <button className="btn btn-gold btn-sm hide-xs" onClick={() => setRegisterOpen(true)}>
-                  Reģistrēties
+                  {t.register}
                 </button>
               </>
             )}
             <button
               className="icon-btn burger"
-              aria-label={menuOpen ? 'Aizvērt izvēlni' : 'Atvērt izvēlni'}
+              aria-label={menuOpen ? t.closeMenu : t.openMenu}
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"
               onClick={() => setMenuOpen((o) => !o)}
@@ -162,10 +223,11 @@ export function Layout() {
         createPortal(
           <div className="mobile-menu-root">
             <div className="mobile-menu-overlay" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-            <nav id="mobile-menu" className="mobile-menu" aria-label="Galvenā izvēlne">
+            <nav id="mobile-menu" className="mobile-menu" aria-label={t.mainNav}>
+              <LangSwitch className="menu-lang" />
               <div className="mobile-menu-top">
-                <span className="mobile-menu-title">Izvēlne</span>
-                <button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Aizvērt izvēlni" data-autofocus>
+                <span className="mobile-menu-title">{t.menu}</span>
+                <button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label={t.closeMenu} data-autofocus>
                   ✕
                 </button>
               </div>
@@ -173,7 +235,7 @@ export function Layout() {
                 {NAV.map((n) => (
                   <li key={n.to}>
                     <NavLink to={n.to} end={n.end} onClick={() => setMenuOpen(false)}>
-                      {n.label}
+                      {t.nav[n.key]}
                     </NavLink>
                   </li>
                 ))}
@@ -182,19 +244,19 @@ export function Layout() {
                 {session ? (
                   <>
                     <Link to="/profils" className="btn btn-ghost" onClick={() => setMenuOpen(false)}>
-                      Mans profils
+                      {t.myProfile}
                     </Link>
                     <button className="btn btn-ghost" onClick={() => { setMenuOpen(false); void doSignOut(); }}>
-                      Iziet
+                      {t.logout}
                     </button>
                   </>
                 ) : (
                   <>
                     <button className="btn btn-gold" onClick={() => { setMenuOpen(false); setRegisterOpen(true); }}>
-                      Reģistrēties →
+                      {t.registerArrow}
                     </button>
                     <Link to="/profils" className="btn btn-ghost" onClick={() => setMenuOpen(false)}>
-                      Ieiet (Mans profils)
+                      {t.loginProfile}
                     </Link>
                   </>
                 )}
@@ -205,7 +267,7 @@ export function Layout() {
         )}
       {!isConfigured && (
         <div className="config-warning" role="alert">
-          ⚠️ Supabase vēl nav pieslēgts (trūkst VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY). Skatīt SETUP.md.
+          {t.configWarning}
         </div>
       )}
       <main id="main" tabIndex={-1}>
@@ -218,11 +280,11 @@ export function Layout() {
             <Snowman x={60} y={186} s={0.95} />
           </svg>
           <p>
-            <strong>KokoTeam</strong> · New Year 2027 · Ar mīlestību taisīts ģimenei
+            <strong>KokoTeam</strong> · New Year 2027 · {t.footer}
           </p>
           {session && (
             <button className="btn btn-ghost btn-sm show-xs" onClick={doSignOut}>
-              Iziet no profila
+              {t.logoutFooter}
             </button>
           )}
         </div>

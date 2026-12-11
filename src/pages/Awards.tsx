@@ -7,35 +7,23 @@ import { FamilyClaimCard, useFamily } from '../components/FamilyClaim';
 import { AwardIcon, Trophy } from '../components/AwardIcons';
 import { Confetti } from '../components/Confetti';
 import { useApp } from '../components/Layout';
+import { Lang, memberName, plural, useLang, useT } from '../i18n';
+import awards from '../i18n/awards';
+import cdDict from '../i18n/countdown';
 
 /** Balsošana slēdzas un rezultāti atklājas: 2026-12-31 22:00 pēc Rīgas laika (= 20:00 UTC). */
 export const REVEAL_AT = Date.parse('2026-12-31T20:00:00Z');
 
-export const NOMINATIONS: { id: number; title: string; text: string }[] = [
-  { id: 1, title: 'Gada pavārs', text: 'Kura ēdieni no šķīvjiem pazūd visātrāk.' },
-  { id: 2, title: 'Gada jokdaris', text: 'Kura joki liek smieties visiem, arī tiem, kas negribēja.' },
-  { id: 3, title: 'Gada kavētājs', text: '„Būšu pēc 5 minūtēm” čempions.' },
-  { id: 4, title: 'Gada pārsteigums', text: 'Kurš šogad izdarīja kaut ko pilnīgi negaidītu.' },
-  { id: 5, title: 'Gada ceļotājs', text: 'Kuru visgrūtāk bija noķert mājās.' },
-  { id: 6, title: 'Gada stāstnieks', text: 'Kura stāsti pie galda ir vislabākie (un visgarākie).' },
-  { id: 7, title: 'Gada fotogrāfs', text: 'Kura bildes ģimenes čatā bija vislabākās.' },
-  { id: 8, title: 'Gada enerģijas bumba', text: 'Kurš darbojas bez apstājas, kamēr citi jau guļ.' },
-  { id: 9, title: 'Gada iedvesmotājs', text: 'Kura dēļ citi beidzot izdarīja to, ko sen gribēja.' },
-  { id: 10, title: 'Gada stila ikona', text: 'Kurš izskatījās vislabāk visos ģimenes pasākumos.' },
-  { id: 11, title: 'Gada piedzīvojumu meklētājs', text: 'Kurš šogad uzdrošinājās izmēģināt kaut ko pilnīgi jaunu.' },
-  { id: 12, title: 'Gada mierīgā osta', text: 'Kurš saglabāja mieru pat vislielākajā haosā.' },
-];
+/** Nomināciju saraksts (id, nosaukums un apraksts katrā valodā — src/i18n/awards.ts) */
+export const NOMINATIONS = awards.lv.nominations;
 
-/** 1, 21, 31… → balsojums; pārējie → balsojumi */
-export function votesWord(n: number) {
-  return n % 10 === 1 && n % 100 !== 11 ? 'balsojums' : 'balsojumi';
+/** Balsu skaits ar pareizo locījumu: "3 balsojumi" / "3 голоса" */
+export function votesText(n: number, lang: Lang) {
+  return `${n} ${plural(lang, n, awards[lang].votes)}`;
 }
-function joinNames(names: string[]) {
+function joinNames(names: string[], lang: Lang) {
   if (names.length <= 1) return names.join('');
-  return names.slice(0, -1).join(', ') + ' un ' + names[names.length - 1];
-}
-function plural(n: number, one: string, many: string) {
-  return n % 10 === 1 && n % 100 !== 11 ? one : many;
+  return names.slice(0, -1).join(', ') + awards[lang].and + names[names.length - 1];
 }
 
 export interface NominationResult {
@@ -44,11 +32,12 @@ export interface NominationResult {
   others: { names: string[]; votes: number }[];
 }
 /** Sagrupē apkopotos rezultātus: uzvarētāji (arī neizšķirts) un pārējie dilstošā secībā. */
-export function groupResults(rows: AwardResult[], nominationId: number): NominationResult | null {
-  const list = rows.filter((r) => r.nomination_id === nominationId && r.votes > 0).sort((a, b) => b.votes - a.votes || a.display_name.localeCompare(b.display_name, 'lv'));
+export function groupResults(rows: AwardResult[], nominationId: number, lang: Lang = 'lv'): NominationResult | null {
+  const name = (r: AwardResult) => memberName(r, lang);
+  const list = rows.filter((r) => r.nomination_id === nominationId && r.votes > 0).sort((a, b) => b.votes - a.votes || name(a).localeCompare(name(b), lang));
   if (!list.length) return null;
   const byCount = new Map<number, string[]>();
-  for (const r of list) byCount.set(r.votes, [...(byCount.get(r.votes) || []), r.display_name]);
+  for (const r of list) byCount.set(r.votes, [...(byCount.get(r.votes) || []), name(r)]);
   const counts = [...byCount.keys()].sort((a, b) => b - a);
   return {
     top: counts[0],
@@ -70,17 +59,21 @@ export default function AwardsPage() {
   const now = useNow();
   const revealed = now >= REVEAL_AT;
   const [wasLive] = useState(() => Date.now() < REVEAL_AT); // lapa bija atvērta pirms atklāšanas
+  const t = useT(awards);
 
   return (
     <div className="container section awards-page">
       <header className="article-head">
-        <p className="eyebrow">✦ KokoTeam · 2026 ✦</p>
+        <p className="eyebrow">{t.eyebrow}</p>
         <h1 className="display-sm">
-          KokoTeam <span className="gold">gada balvas</span> 2026
+          {t.title1}
+          <span className="gold">{t.title2}</span>
+          {t.title3}
         </h1>
         <p className="lead">
-          Divpadsmit nominācijas, astoņi kandidāti un neviena sarkanā paklāja — tikai ģimenes balsis. Balso par to, kurš šogad tiešām bija
-          labākais! Balsojums ir anonīms, un balsi var mainīt līdz <strong>31. decembra plkst. 22:00</strong>.
+          {t.leadBefore}
+          <strong>{t.leadDate}</strong>
+          {t.leadAfter}
         </p>
       </header>
       {revealed ? <Reveal wasLive={wasLive} /> : <Voting now={now} />}
@@ -111,12 +104,16 @@ function useProgress(active: boolean) {
 }
 
 function ProgressBar({ progress }: { progress: { voted: number; total: number } | null }) {
+  const { lang } = useLang();
+  const t = awards[lang];
   if (!progress) return null;
   const pct = progress.total ? Math.round((progress.voted / progress.total) * 100) : 0;
   return (
     <div className="aw-progress" role="status">
       <div className="aw-progress-text">
-        Nobalsojuši <strong>{progress.voted}</strong> no <strong>{progress.total}</strong>
+        {plural(lang, progress.voted, t.progressVoted)} <strong>{progress.voted}</strong>
+        {t.of}
+        <strong>{progress.total}</strong>
       </div>
       <div className="aw-progress-bar" aria-hidden="true">
         <span style={{ width: pct + '%' }} />
@@ -126,20 +123,23 @@ function ProgressBar({ progress }: { progress: { voted: number; total: number } 
 }
 
 function RevealCountdown({ now }: { now: number }) {
+  const { lang } = useLang();
+  const t = awards[lang];
+  const c = cdDict[lang];
   const s = Math.max(0, Math.floor((REVEAL_AT - now) / 1000));
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   const cells: [number, string][] = [
-    [d, plural(d, 'diena', 'dienas')],
-    [h, plural(h, 'stunda', 'stundas')],
-    [m, plural(m, 'minūte', 'minūtes')],
-    [sec, plural(sec, 'sekunde', 'sekundes')],
+    [d, plural(lang, d, c.days)],
+    [h, plural(lang, h, c.hours)],
+    [m, plural(lang, m, c.minutes)],
+    [sec, plural(lang, sec, c.seconds)],
   ];
   return (
-    <div className="countdown aw-countdown" aria-label={`Līdz rezultātu atklāšanai: ${d} dienas, ${h} stundas, ${m} minūtes`}>
-      <div className="cd-label">Līdz rezultātu atklāšanai (31.12. plkst. 22:00)</div>
+    <div className="countdown aw-countdown" aria-label={t.revealAria(`${d} ${cells[0][1]}`, `${h} ${cells[1][1]}`, `${m} ${cells[2][1]}`)}>
+      <div className="cd-label">{t.revealLabel}</div>
       <div className="cd-cells" aria-hidden="true">
         {cells.map(([n, l], i) => (
           <div className="cd-cell glass" key={i}>
@@ -160,6 +160,8 @@ function Voting({ now }: { now: number }) {
   const { openRegister } = useApp();
   const { toast } = useUi();
   const { family, me, error: famError } = useFamily();
+  const { lang } = useLang();
+  const t = awards[lang];
   const { progress, reload: reloadProgress } = useProgress(true);
   const [votes, setVotes] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState<Record<number, boolean>>({});
@@ -224,33 +226,35 @@ function Voting({ now }: { now: number }) {
         <ProgressBar progress={progress} />
       </div>
 
-      {!isConfigured && <div className="form-error">Supabase vēl nav pieslēgts.</div>}
+      {!isConfigured && <div className="form-error">{t.notConfigured}</div>}
       {famError && <div className="form-error">{famError}</div>}
       {loadError && <div className="form-error">{loadError}</div>}
 
       {!session && (
         <div className="aw-invite glass">
-          <strong>Gribi balsot?</strong> Balsot var ģimenes locekļi, kas ir pieslēgušies.{' '}
+          <strong>{t.wantVote}</strong>
+          {t.wantVoteText}{' '}
           <a href="#/profils" className="btn btn-gold btn-sm">
-            Pieslēgties
+            {t.login}
           </a>{' '}
           <button className="btn btn-ghost btn-sm" onClick={openRegister}>
-            Reģistrēties
+            {t.register}
           </button>
         </div>
       )}
       {session && family && !me && (
-        <FamilyClaimCard intro="Lai balsotu, tavam kontam jābūt piesaistītam vārdam ģimenes sarakstā. Izvēlies sevi — to var izdarīt vienu reizi." />
+        <FamilyClaimCard intro={t.claimIntro} />
       )}
       {canVote && (
         <p className="aw-hint">
-          Sveiks, <strong>{me!.display_name}</strong>! Tu esi nobalsojis {doneCount} no 12 nominācijām. Par sevi balsot nevar — tavs vārds ir
-          neaktīvs.
+          {t.hello}
+          <strong>{memberName(me, lang)}</strong>
+          {t.hint(doneCount)}
         </p>
       )}
 
       <div className="aw-grid">
-        {NOMINATIONS.map((n) => (
+        {t.nominations.map((n) => (
           <section key={n.id} className={'aw-card glass' + (votes[n.id] ? ' voted' : '')} aria-labelledby={`nom-${n.id}`}>
             <div className="aw-card-head">
               <AwardIcon id={n.id} />
@@ -263,7 +267,7 @@ function Voting({ now }: { now: number }) {
             </div>
             {canVote && family && (
               <>
-                <div className="aw-cands" role="radiogroup" aria-label={`Balsot: ${n.title}`}>
+                <div className="aw-cands" role="radiogroup" aria-label={t.voteAria(n.title)}>
                   {family.map((f) => {
                     const self = f.id === me!.id;
                     const sel = votes[n.id] === f.id;
@@ -275,16 +279,16 @@ function Voting({ now }: { now: number }) {
                         aria-checked={sel}
                         disabled={self || saving[n.id]}
                         className={'aw-cand' + (sel ? ' selected' : '') + (self ? ' self' : '')}
-                        title={self ? 'Par sevi balsot nevar' : undefined}
+                        title={self ? t.noSelf : undefined}
                         onClick={() => void vote(n.id, f.id)}
                       >
-                        {f.display_name}
+                        {memberName(f, lang)}
                       </button>
                     );
                   })}
                 </div>
                 <div className="aw-status" aria-live="polite">
-                  {saving[n.id] ? <span className="muted">Saglabā…</span> : saved[n.id] && votes[n.id] ? <span className="aw-saved">✓ Tava balss saglabāta</span> : null}
+                  {saving[n.id] ? <span className="muted">{t.saving}</span> : saved[n.id] && votes[n.id] ? <span className="aw-saved">{t.saved}</span> : null}
                 </div>
               </>
             )}
@@ -304,6 +308,8 @@ function Reveal({ wasLive }: { wasLive: boolean }) {
   const [rows, setRows] = useState<AwardResult[] | null>(null);
   const [error, setError] = useState('');
   const { progress } = useProgress(false);
+  const { lang } = useLang();
+  const t = awards[lang];
   const retry = useRef<number>();
 
   const load = useCallback(async () => {
@@ -340,16 +346,16 @@ function Reveal({ wasLive }: { wasLive: boolean }) {
   const [opening, setOpening] = useState(false); // "Un … ir…" fāze
   const [confetti, setConfetti] = useState(false);
 
-  const grouped = useMemo(() => NOMINATIONS.map((n) => ({ n, r: rows ? groupResults(rows, n.id) : null })), [rows]);
+  const grouped = useMemo(() => t.nominations.map((n) => ({ n, r: rows ? groupResults(rows, n.id, lang) : null })), [rows, t, lang]);
 
   // secība: bungas → kartītes viena pēc otras
   useEffect(() => {
     if (!rows || stage !== 'drum') return;
-    const t = setTimeout(() => {
+    const tm = setTimeout(() => {
       setStage('cards');
       setConfetti(true);
     }, 2600);
-    return () => clearTimeout(t);
+    return () => clearTimeout(tm);
   }, [rows, stage]);
   useEffect(() => {
     if (stage !== 'cards') return;
@@ -397,21 +403,19 @@ function Reveal({ wasLive }: { wasLive: boolean }) {
       <div className="aw-top glass aw-reveal-top">
         <Trophy size={56} />
         <div>
-          <strong className="aw-reveal-title">Rezultāti ir atklāti!</strong>
+          <strong className="aw-reveal-title">{t.revealed}</strong>
           {progress && (
-            <div className="muted">
-              Balsoja {progress.voted} no {progress.total} ģimenes locekļiem
-            </div>
+            <div className="muted">{t.votedOf(progress.voted, progress.total)}</div>
           )}
         </div>
         {stage === 'cards' && (
           <button className="btn btn-ghost btn-sm" onClick={skip}>
-            Rādīt visus uzreiz
+            {t.showAll}
           </button>
         )}
         {stage === 'done' && rows && (
           <button className="btn btn-ghost btn-sm" onClick={replay}>
-            Atkārtot atklāšanu
+            {t.replay}
           </button>
         )}
       </div>
@@ -423,7 +427,7 @@ function Reveal({ wasLive }: { wasLive: boolean }) {
             <Drum />
             <Drum delay />
           </div>
-          <p className="drum-text">Bungu rīboņa…</p>
+          <p className="drum-text">{t.drum}</p>
         </div>
       )}
 
@@ -447,25 +451,23 @@ function Reveal({ wasLive }: { wasLive: boolean }) {
                       <Trophy size={48} />
                       <div>
                         <div className="aw-winner">
-                          {joinNames(r.winners)}{' '}
-                          <span className="aw-count">
-                            ({r.top} {votesWord(r.top)})
-                          </span>
+                          {joinNames(r.winners, lang)}{' '}
+                          <span className="aw-count">({votesText(r.top, lang)})</span>
                         </div>
                         {r.others.length > 0 && (
                           <div className="aw-others">
-                            {r.others.map((o) => `${joinNames(o.names)} (${o.votes} ${votesWord(o.votes)})`).join(', ')}
+                            {r.others.map((o) => `${joinNames(o.names, lang)} (${votesText(o.votes, lang)})`).join(', ')}
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <p className="aw-none">Šajā nominācijā neviens nenobalsoja</p>
+                    <p className="aw-none">{t.none}</p>
                   )
                 ) : isCurrent ? (
-                  <p className={'aw-suspense' + (opening ? '' : ' pulse')}>Un {n.title} ir…</p>
+                  <p className={'aw-suspense' + (opening ? '' : ' pulse')}>{t.suspense(n.title)}</p>
                 ) : (
-                  <p className="aw-sealed" aria-label="Vēl aizzīmogots">
+                  <p className="aw-sealed" aria-label={t.sealed}>
                     <span aria-hidden="true">✦ ✦ ✦</span>
                   </p>
                 )}

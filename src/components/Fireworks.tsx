@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useLang, useT } from '../i18n';
+import art from '../i18n/art';
 
 /** Pilnekrāna salūts (canvas). onDone izsauc pēc ~14 s vai klikšķa. */
 export function Fireworks({ onDone, duration = 14000 }: { onDone: () => void; duration?: number }) {
+  const t = useT(art);
+  const { lang } = useLang();
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
@@ -75,11 +79,14 @@ export function Fireworks({ onDone, duration = 14000 }: { onDone: () => void; du
     };
   }, [onDone, duration]);
   return createPortal(
-    <div className="fireworks" onClick={onDone} role="dialog" aria-label="Salūts">
+    <div className="fireworks" onClick={onDone} role="dialog" aria-label={t.fireworks}>
       <canvas ref={ref} />
       <div className="fireworks-text">
-        Laimīgu Jauno <span className="gold">2027.</span> gadu, KokoTeam!
-        <small>Pieskaries, lai aizvērtu</small>
+        {t.fwBefore}
+        <span className="gold">2027</span>
+        {lang === 'lv' ? '.' : ''}
+        {t.fwAfter}
+        <small>{t.fwClose}</small>
       </div>
     </div>,
     document.body,

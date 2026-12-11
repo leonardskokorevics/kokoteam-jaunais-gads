@@ -1,5 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { fmtDate, getLang, useT } from '../i18n';
+import common from '../i18n/common';
 
 // ----------------------------------------------------------------------
 //  Modālais logs (pieejams ar klaviatūru: Esc aizver, fokuss iekšā)
@@ -21,6 +23,7 @@ export function Modal({
   labelledBy?: string;
   closable?: boolean;
 }) {
+  const tc = useT(common);
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -77,7 +80,7 @@ export function Modal({
         ref={ref}
       >
         {closable && (
-          <button className="modal-close" onClick={onClose} aria-label="Aizvērt">
+          <button className="modal-close" onClick={onClose} aria-label={tc.close}>
             ×
           </button>
         )}
@@ -119,6 +122,7 @@ const UiCtx = createContext<UiApi>(null!);
 export const useUi = () => useContext(UiCtx);
 
 export function UiProvider({ children }: { children: ReactNode }) {
+  const tc = useT(common);
   const [confirmState, setConfirmState] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -144,14 +148,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
         {confirmState?.text && <div className="confirm-text">{confirmState.text}</div>}
         <div className="modal-actions">
           <button className="btn btn-ghost" onClick={() => close(false)}>
-            {confirmState?.cancelText || 'Atcelt'}
+            {confirmState?.cancelText || tc.cancel}
           </button>
           <button
             className={'btn ' + (confirmState?.danger ? 'btn-danger' : 'btn-gold')}
             onClick={() => close(true)}
             data-autofocus
           >
-            {confirmState?.confirmText || 'Jā'}
+            {confirmState?.confirmText || tc.yes}
           </button>
         </div>
       </Modal>
@@ -166,17 +170,19 @@ export function UiProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Spinner({ label = 'Ielādē…' }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
+  const t = useT(common);
   return (
     <div className="spinner-wrap" role="status">
       <span className="spinner" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label || t.loading}</span>
     </div>
   );
 }
 
 /** Lietotāja teksts → tikai teksts; saite klikšķināma tikai, ja sākas ar http(s):// */
 export function LinkOrText({ value }: { value: string | null | undefined }) {
+  const tc = useT(common);
   if (!value) return <span className="muted">—</span>;
   const v = value.trim();
   if (/^https?:\/\/\S+$/i.test(v)) {
@@ -191,7 +197,7 @@ export function LinkOrText({ value }: { value: string | null | undefined }) {
     return (
       <a href={v} target="_blank" rel="noopener noreferrer nofollow" className="ext-link">
         {label} <span aria-hidden="true">↗</span>
-        <span className="sr-only"> (atveras jaunā cilnē)</span>
+        <span className="sr-only">{tc.newTab}</span>
       </a>
     );
   }
@@ -225,9 +231,5 @@ export function AutoTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaEle
 }
 
 export function formatDate(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString('lv-LV', { day: 'numeric', month: 'long', year: 'numeric' });
-  } catch {
-    return iso.slice(0, 10);
-  }
+  return fmtDate(iso, getLang());
 }

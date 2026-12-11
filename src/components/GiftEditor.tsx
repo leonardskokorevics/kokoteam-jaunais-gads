@@ -2,6 +2,8 @@ import { useRef } from 'react';
 import { GiftDraft, newDraft } from '../lib/data';
 import { MAX_GIFTS } from '../lib/supabase';
 import { AutoTextarea, useUi } from '../lib/ui';
+import { useT } from '../i18n';
+import gifts from '../i18n/gifts';
 
 /** Dāvanu rindu redaktors — kopīgs reģistrācijai un profilam. */
 export function GiftEditor({
@@ -14,6 +16,7 @@ export function GiftEditor({
   reorder?: boolean;
 }) {
   const { toast } = useUi();
+  const t = useT(gifts);
   const update = (key: string, patch: Partial<GiftDraft>) =>
     onChange(drafts.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const remove = (key: string) => {
@@ -33,9 +36,9 @@ export function GiftEditor({
   return (
     <div className="gift-editor">
       <div className="ge-head" aria-hidden="true">
-        <span>Dāvanas nosaukums *</span>
-        <span>Dāvanas bilde</span>
-        <span>Saite vai padoms, kur iegādāties</span>
+        <span>{t.colTitle}</span>
+        <span>{t.colImage}</span>
+        <span>{t.colLink}</span>
       </div>
       <ol className="ge-rows">
         {drafts.map((d, i) => (
@@ -44,12 +47,12 @@ export function GiftEditor({
               {i + 1}
             </span>
             <label className="ge-field">
-              <span className="ge-label">Dāvanas nosaukums *</span>
+              <span className="ge-label">{t.colTitle}</span>
               <AutoTextarea
                 value={d.title}
                 onChange={(e) => update(d.key, { title: e.target.value })}
-                placeholder="Piem., silta vilnas sega"
-                aria-label={`${i + 1}. dāvanas nosaukums`}
+                placeholder={t.titlePh}
+                aria-label={t.titleAria(i + 1)}
               />
             </label>
             <ImageField
@@ -57,7 +60,7 @@ export function GiftEditor({
               index={i}
               onPick={(file) => {
                 if (!file.type.startsWith('image/')) {
-                  toast('Lūdzu, izvēlies bildi (JPG, PNG, WebP…).', 'error');
+                  toast(t.notImage, 'error');
                   return;
                 }
                 if (d.preview) URL.revokeObjectURL(d.preview);
@@ -69,26 +72,26 @@ export function GiftEditor({
               }}
             />
             <label className="ge-field">
-              <span className="ge-label">Saite vai padoms, kur iegādāties</span>
+              <span className="ge-label">{t.colLink}</span>
               <AutoTextarea
                 value={d.link_or_tip}
                 onChange={(e) => update(d.key, { link_or_tip: e.target.value })}
-                placeholder="https://… vai “jebkurā grāmatnīcā”"
-                aria-label={`${i + 1}. dāvanas saite vai padoms`}
+                placeholder={t.linkPh}
+                aria-label={t.linkAria(i + 1)}
               />
             </label>
             <div className="ge-actions">
               {reorder && (
                 <>
-                  <button type="button" className="icon-btn sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Pārvietot ${i + 1}. dāvanu uz augšu`}>
+                  <button type="button" className="icon-btn sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t.moveUp(i + 1)}>
                     ↑
                   </button>
-                  <button type="button" className="icon-btn sm" onClick={() => move(i, 1)} disabled={i === drafts.length - 1} aria-label={`Pārvietot ${i + 1}. dāvanu uz leju`}>
+                  <button type="button" className="icon-btn sm" onClick={() => move(i, 1)} disabled={i === drafts.length - 1} aria-label={t.moveDown(i + 1)}>
                     ↓
                   </button>
                 </>
               )}
-              <button type="button" className="icon-btn sm danger" onClick={() => remove(d.key)} aria-label={`Dzēst ${i + 1}. dāvanu`} title="Dzēst rindu">
+              <button type="button" className="icon-btn sm danger" onClick={() => remove(d.key)} aria-label={t.remove(i + 1)} title={t.removeRow}>
                 🗑
               </button>
             </div>
@@ -97,11 +100,11 @@ export function GiftEditor({
       </ol>
       <div className="ge-add">
         {drafts.length < MAX_GIFTS ? (
-          <button type="button" className="round-add" onClick={() => onChange([...drafts, newDraft()])} aria-label="Pievienot vēl vienu dāvanu">
+          <button type="button" className="round-add" onClick={() => onChange([...drafts, newDraft()])} aria-label={t.addAnother}>
             +
           </button>
         ) : (
-          <p className="hint center">15 vēlmes ir maksimums, pat rūķiem ir robežas!</p>
+          <p className="hint center">{t.max}</p>
         )}
         <span className="hint">
           {drafts.length} / {MAX_GIFTS}
@@ -114,9 +117,10 @@ export function GiftEditor({
 function ImageField({ draft, index, onPick, onClear }: { draft: GiftDraft; index: number; onPick: (f: File) => void; onClear: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const src = draft.preview || draft.image_url;
+  const t = useT(gifts);
   return (
     <div className="ge-field ge-image">
-      <span className="ge-label">Dāvanas bilde</span>
+      <span className="ge-label">{t.colImage}</span>
       <input
         ref={input}
         type="file"
@@ -131,19 +135,19 @@ function ImageField({ draft, index, onPick, onClear }: { draft: GiftDraft; index
       />
       {src ? (
         <div className="ge-thumb">
-          <img src={src} alt={`${index + 1}. dāvanas bilde`} />
+          <img src={src} alt={t.imageAlt(index + 1)} />
           <div className="ge-thumb-actions">
             <button type="button" className="btn btn-ghost btn-xs" onClick={() => input.current?.click()}>
-              Mainīt
+              {t.change}
             </button>
             <button type="button" className="btn btn-ghost btn-xs" onClick={onClear}>
-              Noņemt
+              {t.clear}
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="upload-btn" onClick={() => input.current?.click()}>
-          <span aria-hidden="true">📷</span> Pievienot bildi
+          <span aria-hidden="true">📷</span> {t.addImage}
         </button>
       )}
     </div>

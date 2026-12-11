@@ -8,6 +8,9 @@ import { GiftDraft, newDraft, errorText, fetchMyAccount, saveAvatar, saveGiftLis
 import { supabase, MAX_ELF_NAME, isConfigured } from '../lib/supabase';
 import { authPassword, cleanElfName, elfEmail } from '../lib/auth';
 import { useAuth } from '../lib/AuthContext';
+import { memberName, useLang, useT } from '../i18n';
+import reg from '../i18n/registration';
+import gifts from '../i18n/gifts';
 
 export function notifyDataChanged() {
   window.dispatchEvent(new Event('koko-data-changed'));
@@ -36,6 +39,9 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const [confetti, setConfetti] = useState(false);
+  const t = useT(reg);
+  const tg = useT(gifts);
+  const { lang } = useLang();
 
   const loadFamily = async () => {
     try {
@@ -86,27 +92,27 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
 
   const goStep2 = () => {
     setError('');
-    if (!member) return setError('Izvēlies savu vārdu no ģimenes saraksta.');
-    if (!drafts.some((d) => d.title.trim())) return setError('Ieraksti vismaz vienu vēlmi.');
+    if (!member) return setError(t.errPickName);
+    if (!drafts.some((d) => d.title.trim())) return setError(t.errOneWish);
     setStep(2);
   };
   const goStep3 = () => {
     setError('');
-    if (!cleanElfName(elfName)) return setError('Izdomā rūķa vārdu.');
-    if (nameState === 'taken') return setError('Šāds rūķa vārds jau ir aizņemts. Izdomā citu!');
-    if (nameState !== 'free') return setError('Pagaidi, pārbaudām rūķa vārdu…');
-    if (!avatar) return setError('Izvēlies savu rūķi no gatavajiem avatāriem.');
-    if (taken?.includes(avatar)) return setError('Šo rūķi jau kāds izvēlējās. Izvēlies citu!');
+    if (!cleanElfName(elfName)) return setError(t.errElfName);
+    if (nameState === 'taken') return setError(t.errElfTaken);
+    if (nameState !== 'free') return setError(t.errChecking);
+    if (!avatar) return setError(t.errAvatar);
+    if (taken?.includes(avatar)) return setError(t.errAvatarTaken);
     setStep(3);
   };
 
   const finish = async () => {
     setError('');
-    if (!password) return setError('Ieraksti paroli (der jebkura, pat viens burts).');
-    if (!isConfigured) return setError('Supabase vēl nav pieslēgts. Skatīt SETUP.md.');
+    if (!password) return setError(t.errPassword);
+    if (!isConfigured) return setError(t.errConfig);
     if (!member) {
       setStep(1);
-      return setError('Izvēlies savu vārdu no ģimenes saraksta.');
+      return setError(t.errPickName);
     }
     setBusy(true);
     try {
@@ -115,7 +121,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       let uid = session?.user?.id;
       if (!uid || session?.user?.email !== email) {
         if (uid) await supabase.auth.signOut();
-        setProgress('Veidojam kontu…');
+        setProgress(t.pCreating);
         const { data, error } = await supabase.auth.signUp({
           email,
           password: authPassword(password),
@@ -130,14 +136,14 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
           } else throw error;
         } else {
           if (!data.session)
-            throw new Error('Konts izveidots, bet Supabase prasa e-pasta apstiprināšanu. Administratoram tā jāizslēdz (skatīt SETUP.md).');
+            throw new Error(t.errConfirmEmail);
           uid = data.user!.id;
         }
       }
-      setProgress('Saglabājam rūķa profilu…');
+      setProgress(t.pElf);
       const acc = await fetchMyAccount();
-      if (!acc?.elf_id) throw new Error('Neizdevās atrast rūķa profilu. Mēģini vēlreiz.');
-      setProgress('Piesaistām tavu vārdu…');
+      if (!acc?.elf_id) throw new Error(t.errNoElf);
+      setProgress(t.pBinding);
       try {
         await claimFamilyMember(member.id);
       } catch (e) {
@@ -150,7 +156,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       }
       await supabase.rpc('save_my_password', { p_password: password });
       if (avatar) {
-        setProgress('Saglabājam rūķa avatāru…');
+        setProgress(t.pAvatar);
         try {
           await saveAvatar(acc.elf_id, avatar);
         } catch (e) {
@@ -162,7 +168,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
           throw e;
         }
       }
-      setProgress('Saglabājam vēlmes…');
+      setProgress(t.pGifts);
       const existing = await fetchMyGifts(uid!);
       await saveGiftList(uid!, drafts, existing);
       await refreshAccount();
@@ -171,7 +177,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       reset();
       navigate('/');
       setConfetti(true);
-      toast(`Sveicināts KokoTeam, ${name}! 🎉`);
+      toast(t.welcome(name));
       setTimeout(() => document.getElementById('my-list')?.scrollIntoView({ behavior: 'smooth' }), 400);
     } catch (e) {
       setError(errorText(e));
@@ -192,29 +198,29 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
       {confetti && <Confetti onDone={() => setConfetti(false)} />}
       <Modal open={open} onClose={() => !busy && onClose()} wide labelledBy="reg-title" closable={!busy}>
         <h2 id="reg-title" className="sr-only">
-          Reģistrācija
+          {t.title}
         </h2>
         <ol className="step-tabs">
-          {tab(1, 'Mans dāvanu saraksts')}
-          {tab(2, 'Mana rūķa profils')}
-          {tab(3, 'Noslēgums')}
+          {tab(1, t.tab1)}
+          {tab(2, t.tab2)}
+          {tab(3, t.tab3)}
         </ol>
 
         {step === 1 && (
           <div className="reg-step">
             <fieldset className="field family-pick">
-              <legend className="field-label">Kas tu esi?</legend>
-              <span className="hint">Izvēlies sevi no ģimenes saraksta. Šis vārds parādīsies dāvanu sarakstā.</span>
+              <legend className="field-label">{t.whoAreYou}</legend>
+              <span className="hint">{t.whoHint}</span>
               {familyError && (
                 <div className="form-error">
                   {familyError}{' '}
                   <button type="button" className="btn btn-ghost btn-xs" onClick={() => void loadFamily()}>
-                    Mēģināt vēlreiz
+                    {t.retry}
                   </button>
                 </div>
               )}
-              {!family && !familyError && <span className="spinner sm" aria-label="Ielādē…" />}
-              <div className="family-grid" role="radiogroup" aria-label="Ģimenes saraksts">
+              {!family && !familyError && <span className="spinner sm" aria-label={t.loading} />}
+              <div className="family-grid" role="radiogroup" aria-label={tg.familyGroup}>
                 {(family || []).map((f) => {
                   const taken = !!f.user_id && f.user_id !== session?.user?.id;
                   const selected = memberId === f.id;
@@ -227,45 +233,42 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
                       disabled={taken}
                       className={'family-btn' + (selected ? ' selected' : '') + (taken ? ' taken' : '')}
                       onClick={() => setMemberId(f.id)}
-                      title={taken ? 'Šis vārds jau ir aizņemts' : undefined}
+                      title={taken ? tg.nameTaken : undefined}
                     >
-                      <span className="family-name">{f.display_name}</span>
-                      {taken && <small>jau reģistrējies</small>}
+                      <span className="family-name">{memberName(f, lang)}</span>
+                      {taken && <small>{tg.registered}</small>}
                       {selected && <span className="family-check" aria-hidden="true">✓</span>}
                     </button>
                   );
                 })}
               </div>
             </fieldset>
-            <h3 className="reg-sub">Ko tu šajā gadā sapņo saņemt?</h3>
+            <h3 className="reg-sub">{t.dreamTitle}</h3>
             <GiftEditor drafts={drafts} onChange={setDrafts} />
           </div>
         )}
 
         {step === 2 && (
           <div className="reg-step">
-            <p className="lead-sm">
-              Katrs KokoTeam dalībnieks ir arī slepenais rūķis. Izdomā rūķa vārdu un izvēlies rūķa avatāru. Ar tiem tu parādīsies pie dāvanām,
-              kuras apņemsies sagādāt.
-            </p>
+            <p className="lead-sm">{t.elfLead}</p>
             <label className="field">
-              <span className="field-label">Rūķa vārds</span>
+              <span className="field-label">{t.elfName}</span>
               <input
                 value={elfName}
                 onChange={(e) => setElfName(e.target.value.slice(0, MAX_ELF_NAME))}
                 maxLength={MAX_ELF_NAME}
-                placeholder="Piem., Rūķis Pūķis"
+                placeholder={t.elfNamePh}
                 aria-describedby="elf-name-state"
                 autoComplete="off"
                 data-autofocus
               />
-              <span className="hint">Izdomā vārdu, kas tevi nenodod (bez sava vārda, iesaukas vai dzimšanas gada).</span>
+              <span className="hint">{t.elfNameHint}</span>
               <span id="elf-name-state" className="field-row">
                 <span className={'name-state ' + nameState}>
-                  {nameState === 'checking' && 'Pārbaudām…'}
-                  {nameState === 'free' && '✓ Brīvs!'}
-                  {nameState === 'taken' && '✗ Jau aizņemts, izdomā citu'}
-                  {nameState === 'error' && 'Neizdevās pārbaudīt (vai ir internets?)'}
+                  {nameState === 'checking' && t.stChecking}
+                  {nameState === 'free' && t.stFree}
+                  {nameState === 'taken' && t.stTaken}
+                  {nameState === 'error' && t.stError}
                 </span>
                 <span className="counter">
                   {elfName.length}/{MAX_ELF_NAME}
@@ -273,7 +276,7 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
               </span>
             </label>
             <div className="field">
-              <span className="field-label">Rūķa avatārs</span>
+              <span className="field-label">{t.elfAvatar}</span>
               <AvatarPicker value={avatar} onChange={setAvatar} taken={taken} />
             </div>
           </div>
@@ -283,12 +286,13 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
           <div className="reg-step final-step">
             <div className="username-box glass-soft">
               <div>
-                Tavs lietotājvārds: <strong className="gold big">{cleanElfName(elfName)}</strong>
+                {t.yourUsername}
+                <strong className="gold big">{cleanElfName(elfName)}</strong>
               </div>
-              <div className="warn">⚠️ Atceries šo vārdu, savādāk pēc tam nevarēsi pieslēgties!</div>
+              <div className="warn">{t.remember}</div>
             </div>
             <label className="field">
-              <span className="field-label">Parole</span>
+              <span className="field-label">{t.password}</span>
               <span className="pw-row">
                 <input
                   type={showPw ? 'text' : 'password'}
@@ -299,11 +303,11 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
                   onKeyDown={(e) => e.key === 'Enter' && !busy && finish()}
                 />
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowPw((s) => !s)}>
-                  {showPw ? 'Slēpt' : 'Rādīt'}
+                  {showPw ? t.hide : t.show}
                 </button>
               </span>
-              <span className="pw-tip">Izdomā visvieglāko paroli, kuru tu neizmanto un vairs nekad neizmantosi!</span>
-              <span className="hint">Norāde tev: sistēma pieņem jebkuru paroli.</span>
+              <span className="pw-tip">{t.pwTip}</span>
+              <span className="hint">{t.pwHint}</span>
             </label>
           </div>
         )}
@@ -322,24 +326,24 @@ export function RegistrationModal({ open, onClose }: { open: boolean; onClose: (
         <div className="modal-actions spread">
           {step > 1 ? (
             <button type="button" className="btn btn-ghost" onClick={() => setStep(step - 1)} disabled={busy}>
-              ← Atpakaļ
+              {t.back}
             </button>
           ) : (
             <span />
           )}
           {step === 1 && (
             <button type="button" className="btn btn-gold" onClick={goStep2} aria-disabled={!step1Valid}>
-              Turpināt →
+              {t.next}
             </button>
           )}
           {step === 2 && (
             <button type="button" className="btn btn-gold" onClick={goStep3} aria-disabled={!step2Valid}>
-              Beigt reģistrāciju →
+              {t.finishReg}
             </button>
           )}
           {step === 3 && (
             <button type="button" className="btn btn-gold" onClick={finish} disabled={busy}>
-              {busy ? 'Saglabājam…' : 'Pabeigt 🎉'}
+              {busy ? t.saving : t.done}
             </button>
           )}
         </div>

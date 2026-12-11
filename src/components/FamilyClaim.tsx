@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { memberName, useLang, useT } from '../i18n';
+import gifts from '../i18n/gifts';
 import { useAuth } from '../lib/AuthContext';
 import { useUi } from '../lib/ui';
 import { supabase, isConfigured } from '../lib/supabase';
@@ -37,6 +39,23 @@ export function useFamily() {
   return { family, me, error, reload };
 }
 
+/**
+ * Lietotāja vārds izvēlētajā valodā: krieviski — no ģimenes saraksta (display_name_ru),
+ * citādi — padotais (latviskais) vārds.
+ */
+export function useMemberNameOf() {
+  const { family } = useFamily();
+  const { lang } = useLang();
+  return useCallback(
+    (userId: string | null | undefined, fallback: string) => {
+      if (lang !== 'ru' || !userId) return fallback;
+      const m = family?.find((f) => f.user_id === userId);
+      return m?.display_name_ru || fallback;
+    },
+    [family, lang],
+  );
+}
+
 /** Lielās vārdu pogas. Aizņemtie vārdi — pelēki un neaktīvi. */
 export function FamilyButtons({
   family,
@@ -49,8 +68,10 @@ export function FamilyButtons({
   onSelect: (id: string) => void;
   myUid?: string | null;
 }) {
+  const t = useT(gifts);
+  const { lang } = useLang();
   return (
-    <div className="family-grid" role="radiogroup" aria-label="Ģimenes saraksts">
+    <div className="family-grid" role="radiogroup" aria-label={t.familyGroup}>
       {family.map((f) => {
         const taken = !!f.user_id && f.user_id !== myUid;
         const isSel = selected === f.id;
@@ -63,10 +84,10 @@ export function FamilyButtons({
             disabled={taken}
             className={'family-btn' + (isSel ? ' selected' : '') + (taken ? ' taken' : '')}
             onClick={() => onSelect(f.id)}
-            title={taken ? 'Šis vārds jau ir aizņemts' : undefined}
+            title={taken ? t.nameTaken : undefined}
           >
-            <span className="family-name">{f.display_name}</span>
-            {taken && <small>jau reģistrējies</small>}
+            <span className="family-name">{memberName(f, lang)}</span>
+            {taken && <small>{t.registered}</small>}
             {isSel && (
               <span className="family-check" aria-hidden="true">
                 ✓
@@ -87,16 +108,17 @@ export function FamilyClaimCard({ onDone, intro }: { onDone?: () => void; intro?
   const [sel, setSel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const t = useT(gifts);
 
   const save = async () => {
-    if (!sel) return setErr('Izvēlies savu vārdu.');
+    if (!sel) return setErr(t.pickYourName);
     setBusy(true);
     setErr('');
     try {
       await claimFamilyMember(sel);
       await reload();
       await refreshAccount();
-      toast('Paldies! Tavs vārds piesaistīts. ✨');
+      toast(t.bound);
       onDone?.();
     } catch (e) {
       setErr(errorText(e));
@@ -109,16 +131,16 @@ export function FamilyClaimCard({ onDone, intro }: { onDone?: () => void; intro?
 
   return (
     <div className="glass panel family-claim">
-      <h3>Kas tu esi?</h3>
+      <h3>{t.whoAreYou}</h3>
       <p className="hint">
-        {intro || 'Tavs konts vēl nav piesaistīts vārdam ģimenes sarakstā. Izvēlies sevi — to var izdarīt vienu reizi (mainīt var tikai administrators).'}
+        {intro || t.claimIntro}
       </p>
       {error && <div className="form-error">{error}</div>}
       {family ? <FamilyButtons family={family} selected={sel} onSelect={setSel} myUid={session?.user?.id} /> : <span className="spinner sm" />}
       {err && <div className="form-error">{err}</div>}
       <div className="modal-actions">
         <button className="btn btn-gold" disabled={!sel || busy} onClick={() => void save()}>
-          {busy ? 'Saglabā…' : 'Tas esmu es'}
+          {busy ? t.saving : t.thatsMe}
         </button>
       </div>
     </div>

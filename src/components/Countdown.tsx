@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Fireworks } from './Fireworks';
+import { plural, useLang, useT } from '../i18n';
+import cd from '../i18n/countdown';
 
 /** 2027. gada 1. janvāris 00:00 pēc Rīgas laika (ziemā UTC+2) */
 export const NEW_YEAR = new Date('2027-01-01T00:00:00+02:00').getTime();
@@ -9,11 +11,9 @@ function parts(ms: number) {
   return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 }
 
-function plural(n: number, one: string, many: string) {
-  return n % 10 === 1 && n % 100 !== 11 ? one : many;
-}
-
 export function Countdown() {
+  const t = useT(cd);
+  const { lang } = useLang();
   const [now, setNow] = useState(Date.now());
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -38,7 +38,9 @@ export function Countdown() {
         <div className="countdown-done glass">
           <span className="cd-emoji" aria-hidden="true">🎆</span>
           <strong>
-            Laimīgu Jauno <span className="gold">2027.</span> gadu, KokoTeam!
+            {t.happyBefore}
+            <span className="gold">{t.happyYear}</span>
+            {t.happyAfter}
           </strong>
         </div>
       </>
@@ -46,14 +48,14 @@ export function Countdown() {
   }
   const p = parts(left);
   const cells: [number, string][] = [
-    [p.d, plural(p.d, 'diena', 'dienas')],
-    [p.h, plural(p.h, 'stunda', 'stundas')],
-    [p.m, plural(p.m, 'minūte', 'minūtes')],
-    [p.s, plural(p.s, 'sekunde', 'sekundes')],
+    [p.d, plural(lang, p.d, t.days)],
+    [p.h, plural(lang, p.h, t.hours)],
+    [p.m, plural(lang, p.m, t.minutes)],
+    [p.s, plural(lang, p.s, t.seconds)],
   ];
   return (
-    <div className="countdown" aria-label={`Līdz Jaunajam gadam: ${p.d} dienas, ${p.h} stundas, ${p.m} minūtes`}>
-      <div className="cd-label">Līdz Jaunajam 2027. gadam</div>
+    <div className="countdown" aria-label={t.aria(p.d, p.h, p.m)}>
+      <div className="cd-label">{t.label}</div>
       <div className="cd-cells" aria-hidden="true">
         {cells.map(([n, l], i) => (
           <div className="cd-cell glass" key={i}>

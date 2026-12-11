@@ -3,67 +3,13 @@ import { useAuth } from '../lib/AuthContext';
 import { Modal, useUi } from '../lib/ui';
 import { addWish, errorText } from '../lib/data';
 import { ElfAvatar } from './ElfAvatar';
+import { useT } from '../i18n';
+import numerology from '../i18n/numerology';
 
-const MONTHS = ['janvāris', 'februāris', 'marts', 'aprīlis', 'maijs', 'jūnijs', 'jūlijs', 'augusts', 'septembris', 'oktobris', 'novembris', 'decembris'];
 const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-export const YEAR_TEXTS: Record<number, { name: string; text: string; tip: string }> = {
-  1: {
-    name: 'Jaunu sākumu gads',
-    text: 'Tev 2027. gads atver jaunas durvis — un tu būsi tas, kurš pirmais pa tām ieies. Idejas nāks viegli, un drosme tās īstenot arī. Tas ir lielisks laiks iesākt to, ko sen atliki: hobiju, ceļojumu vai jaunu ģimenes tradīciju. Citi sekos tavam piemēram!',
-    tip: 'Uzraksti trīs lietas, ko gribi iesākt, un pirmo izdari jau janvārī.',
-  },
-  2: {
-    name: 'Sadarbības un sirsnības gads',
-    text: 'Tavs 2027. gads būs par kopā būšanu. Labākie brīži piedzīvos sarunās, kopīgās vakariņās un darbos, ko dari kopā ar citiem. Tava spēja saklausīt un samierināt šogad būs īsta superspēja. Gads, kad mazi, sirsnīgi žesti atnāks atpakaļ ar uzviju.',
-    tip: 'Reizi mēnesī sarīko kopīgu vakaru — galda spēles, pankūkas vai vienkārši sarunas.',
-  },
-  3: {
-    name: 'Prieka un radošuma gads',
-    text: 'Tavs 2027. gads būs jautrs, krāsains un pilns ar smiekliem. Radošums plūdīs pats no sevis: zīmē, dziedi, raksti, cep vai izdomā jaunus jokus. Tavs labais garastāvoklis būs lipīgs, un ap tevi pulcēsies cilvēki. Ļauj sev spēlēties!',
-    tip: 'Sāc „prieka burciņu”: katru nedēļu ieliec zīmīti ar kaut ko jauku, kas notika.',
-  },
-  4: {
-    name: 'Stabilu pamatu gads',
-    text: 'Tavs 2027. gads būs par to, lai uzbūvētu ko paliekošu. Soli pa solim tu sakārtosi to, kas svarīgs — mājās, darbā vai mācībās —, un gada beigās būsi lepns par paveikto. Pacietība un neatlaidība šogad nesīs saldākos augļus. Tu būsi ģimenes klints!',
-    tip: 'Izvēlies vienu lielu mērķi un sadali to mazos, ikmēneša soļos.',
-  },
-  5: {
-    name: 'Piedzīvojumu un pārmaiņu gads',
-    text: 'Tavs 2027. gads būs kustīgs un pārsteigumiem bagāts! Gaidāmi ceļojumi, jaunas vietas, jauni cilvēki un negaidītas iespējas. Esi atvērts — tieši spontānie lēmumi šogad var izrādīties labākie. Gads, par kuru būs ko stāstīt pie Jaungada galda.',
-    tip: 'Reizi mēnesī izmēģini kaut ko pilnīgi jaunu — ēdienu, vietu vai nodarbi.',
-  },
-  6: {
-    name: 'Mājas un mīlestības gads',
-    text: 'Tavs 2027. gads griezīsies ap mājām, ģimeni un tuvajiem. Tu būsi tas, kurš rūpējas, sasilda un saved visus kopā. Mājās būs daudz siltu brīžu, un sirds būs pilna. Rūpes par citiem šogad atgriezīsies pie tevis kā liels apskāviens.',
-    tip: 'Atrodi laiku arī rūpēm par sevi — siltai tējai un labai grāmatai.',
-  },
-  7: {
-    name: 'Gudrības un atklājumu gads',
-    text: 'Tavs 2027. gads aicinās mācīties, lasīt, jautāt un atklāt. Tu ieraudzīsi lietas, kuras citi palaiž garām, un tava intuīcija būs ļoti precīza. Klusie brīži šogad būs tikpat vērtīgi kā skaļās ballītes. Gads, kad atradīsi atbildes uz sen uzdotiem jautājumiem.',
-    tip: 'Izvēlies vienu tēmu, par kuru gribi uzzināt vairāk, un izpēti to līdz galam.',
-  },
-  8: {
-    name: 'Panākumu un pārpilnības gads',
-    text: 'Tavs 2027. gads būs ražīgs un spēcīgs! Darbs un pūles šogad tiks pamanītas, un panākumi nāks gan lielās, gan mazās lietās. Tev būs enerģija vadīt un iedvesmot citus. Gads, kad drosmīgi plāni pārvēršas īstos rezultātos.',
-    tip: 'Svini katru uzvaru, arī mazo, — un padalies priekā ar ģimeni.',
-  },
-  9: {
-    name: 'Piepildījuma un pateicības gads',
-    text: 'Tavs 2027. gads būs par piepildījumu un dāsnumu. Tu noslēgsi iesāktās lietas un atbrīvosi vietu jaunam. Palīdzot citiem, tu saņemsi vairāk, nekā gaidīji. Gads, kad sirds ir plaša un apkārt ir daudz pateicības.',
-    tip: 'Uzdāvini kādam savu laiku — tā ir vērtīgākā dāvana.',
-  },
-  11: {
-    name: 'Meistarskaitlis: iedvesmas un intuīcijas gads',
-    text: 'Tev 2027. gadā iekšējā balss runās īpaši skaidri. Pēkšņas idejas, spilgti sapņi un „es vienkārši zinu” brīži šogad būs biežāki nekā parasti. Tu iedvesmosi citus pat to nemanot. Gads, kad ticēt sev ir labākais padoms.',
-    tip: 'Turi pie gultas piezīmju grāmatiņu — labākās idejas nāk negaidīti.',
-  },
-  22: {
-    name: 'Meistarskaitlis: lielo sapņu īstenotāja gads',
-    text: 'Tev 2027. gads ir retais gads, kad lieli sapņi kļūst par plāniem, bet plāni — par realitāti. Tu spēsi apvienot lielas idejas ar praktisku darbu. Citi nāks pēc padoma, un tavs paveiktais priecēs visu ģimeni. Domā lieli — šogad tas izdosies!',
-    tip: 'Uzzīmē savu sapņu karti un pakar to redzamā vietā.',
-  },
-};
+export const YEAR_TEXTS = numerology.lv.years;
+
 
 function digits(n: number) {
   return String(n).split('').map(Number);
@@ -87,6 +33,8 @@ export function personalYear(day: number, month: number) {
 export function NumerologyCalc() {
   const { session, account } = useAuth();
   const { toast } = useUi();
+  const t = useT(numerology);
+  const MONTHS = t.months;
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [res, setRes] = useState<{ day: number; month: number; result: number; steps: string[]; master: boolean } | null>(null);
@@ -113,7 +61,7 @@ export function NumerologyCalc() {
     setPinned(false);
   };
 
-  const info = res ? YEAR_TEXTS[res.result] : null;
+  const info = res ? t.years[res.result] : null;
 
   const pin = async () => {
     if (!info) return;
@@ -122,7 +70,7 @@ export function NumerologyCalc() {
       await addWish(info.text, 'astro');
       setPinned(true);
       setPreview(false);
-      toast('Novēlējums piesprausts vēlējumu sienai! ✨');
+      toast(t.pinToast);
     } catch (e) {
       toast(errorText(e), 'error');
     } finally {
@@ -132,7 +80,7 @@ export function NumerologyCalc() {
 
   return (
     <div className="numcalc glass-soft">
-      <h3 className="numcalc-title">Tavs personīgais 2027. gads</h3>
+      <h3 className="numcalc-title">{t.title}</h3>
       {!res ? (
         <form
           className="numcalc-form"
@@ -142,18 +90,18 @@ export function NumerologyCalc() {
           }}
         >
           <label className="field">
-            <span className="field-label">Diena</span>
+            <span className="field-label">{t.day}</span>
             <select value={day} onChange={(e) => setDay(e.target.value)} required>
               <option value="">—</option>
               {days.map((d) => (
                 <option key={d} value={d}>
-                  {d}.
+                  {t.dayOption(d)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span className="field-label">Mēnesis</span>
+            <span className="field-label">{t.month}</span>
             <select
               value={month}
               onChange={(e) => {
@@ -171,14 +119,14 @@ export function NumerologyCalc() {
             </select>
           </label>
           <button className="btn btn-gold" disabled={!day || !month}>
-            Uzzināt manu gadu
+            {t.calc}
           </button>
         </form>
       ) : (
         <div className="numcalc-result" key={run}>
-          <p className="numcalc-steps" aria-label="Aprēķins">
+          <p className="numcalc-steps" aria-label={t.stepsLabel}>
             <span className="step" style={{ animationDelay: '0s' }}>
-              {res.day}. {MONTHS[res.month - 1]} →
+              {t.dateLabel(res.day, MONTHS[res.month - 1])} →
             </span>{' '}
             {res.steps.map((s, i) => (
               <span key={i} className="step" style={{ animationDelay: `${0.5 + i * 0.6}s` }}>
@@ -202,38 +150,38 @@ export function NumerologyCalc() {
               </h4>
               <p>{info!.text}</p>
               <p className="numcalc-tip">
-                <strong>KokoTeam padoms:</strong> {info!.tip}
+                <strong>{t.tip}</strong> {info!.tip}
               </p>
             </div>
           </div>
           <div className="numcalc-actions">
             <button className="btn btn-ghost btn-sm" onClick={reset}>
-              Izmēģināt citu datumu
+              {t.again}
             </button>
             {session && !pinned && (
               <button className="btn btn-gold btn-sm" onClick={() => setPreview(true)}>
-                Piespraust vēlējumu sienai
+                {t.pin}
               </button>
             )}
             {pinned && (
               <a className="btn btn-ghost btn-sm" href="#/velejumu-siena">
-                ✓ Piesprausts — skatīt sienu
+                {t.pinned}
               </a>
             )}
           </div>
         </div>
       )}
-      <p className="numcalc-fine">Tikai izklaidei. Datums netiek nekur saglabāts — viss aprēķins notiek tavā pārlūkā.</p>
+      <p className="numcalc-fine">{t.fine}</p>
 
-      <Modal open={preview} onClose={() => setPreview(false)} title="Piespraust vēlējumu sienai?">
-        <p className="hint">Tā kartīte izskatīsies sienā. Dzimšanas datums un skaitlis netiks rādīti.</p>
-        {info && <AstroCardPreview elfName={account?.elf_name || 'rūķa'} avatar={account?.avatar_url || null} text={info.text} />}
+      <Modal open={preview} onClose={() => setPreview(false)} title={t.pinTitle}>
+        <p className="hint">{t.pinHint}</p>
+        {info && <AstroCardPreview elfName={account?.elf_name || t.elfFallback} avatar={account?.avatar_url || null} text={info.text} />}
         <div className="modal-actions">
           <button className="btn btn-ghost" onClick={() => setPreview(false)}>
-            Atcelt
+            {t.cancel}
           </button>
           <button className="btn btn-gold" onClick={() => void pin()} disabled={busy}>
-            {busy ? 'Piesprauž…' : 'Jā, piespraust'}
+            {busy ? t.pinning : t.pinYes}
           </button>
         </div>
       </Modal>
@@ -252,11 +200,12 @@ export function AstroStar() {
 
 /** Astrologa kartītes saturs (vēlējumu sienā un priekšskatījumā). Nerāda datumu, aprēķinu vai skaitli. */
 export function AstroNoteBody({ elfName, avatar, text }: { elfName: string; avatar: string | null | undefined; text: string }) {
+  const t = useT(numerology);
   return (
     <>
       <div className="astro-head">
         <ElfAvatar url={avatar} name={elfName} size={44} />
-        <strong className="astro-title">Novēlējums {elfName} no astrologa</strong>
+        <strong className="astro-title">{t.astroTitle(elfName)}</strong>
         <AstroStar />
       </div>
       <blockquote className="astro-quote pre-wrap">{text}</blockquote>

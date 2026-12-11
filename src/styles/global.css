@@ -369,7 +369,7 @@ select {
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 6px 11px;
+  padding: 6px 10px;
   border-radius: 999px;
   color: #dfe7fb;
   text-decoration: none;
@@ -524,16 +524,69 @@ select {
   font-size: 0.92rem;
 }
 
-@media (max-width: 1380px) {
-  .burger {
-    display: inline-grid;
+/* "compact" klasi uzliek Layout.tsx, ja izvēlne galvenē neietilpst */
+.site-header.compact .burger {
+  display: inline-grid;
+}
+.site-header.compact .main-nav {
+  display: none;
+}
+/* telefonā pārslēdzējs ir izvēlnes augšā, galvenē to nerādām */
+@media (max-width: 760px) {
+  .header-lang {
+    display: none !important;
   }
-  .main-nav {
-    display: none;
-  }
-  .header-inner {
-    justify-content: space-between;
-  }
+}
+.site-header.compact .header-inner {
+  justify-content: space-between;
+}
+/* valodas pārslēdzējs LV | RU */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.lang-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #c9d3ee;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.lang-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.lang-btn.active {
+  color: var(--gold);
+}
+.lang-sep {
+  color: rgba(255, 255, 255, 0.35);
+}
+.menu-lang {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.menu-lang .lang-btn {
+  flex: 1;
+  max-width: 160px;
+  font-size: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.menu-lang .lang-btn.active {
+  border-color: var(--gold);
 }
 @media (max-width: 560px) {
   :root {
@@ -3081,7 +3134,7 @@ input[readonly] {
 }
 
 .site-header .header-inner {
-  max-width: 1440px;
+  max-width: 1600px;
 }
 
 /* ---------- gatavie avatāri (10) ---------- */

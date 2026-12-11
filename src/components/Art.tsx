@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useT } from '../i18n';
+import art from '../i18n/art';
 /* Oriģinālas SVG ilustrācijas (KokoTeam). Visas ir dekoratīvas. */
 
 export function SnowTree({ x = 0, y = 0, s = 1, dark = false }: { x?: number; y?: number; s?: number; dark?: boolean }) {
@@ -113,6 +115,7 @@ export function SkyDefs() {
 
 /** Galvenā nakts ainava: māja, egle, sniegavīrs, mēness, kamanas */
 export function HeroScene() {
+  const t = useT(art);
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 899px)');
@@ -212,7 +215,7 @@ export function HeroScene() {
         <rect x="-110" y="-60" width="210" height="58" rx="8" fill="#7a4b2a" stroke="#5e3920" strokeWidth="4" />
         <path d="M-114 -58 q20 -14 50 -4 q30 -12 60 -2 q30 -12 66 2 l0 6 h-176z" fill="#f4f8ff" />
         <text x="-5" y="-22" textAnchor="middle" fontFamily="'Playfair Display', Georgia, serif" fontWeight="700" fontSize="21" fill="#ffe7a8">
-          Laimīgu Jauno gadu!
+          {t.sign}
         </text>
       </g>
     </svg>
