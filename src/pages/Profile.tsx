@@ -33,6 +33,7 @@ import {
   adminSetMemberRu,
   fetchBoard,
   fetchFamily,
+  changeMyElfName,
 } from '../lib/data';
 import { GiftEditor } from '../components/GiftEditor';
 import { AvatarPicker, AvatarValue, useTakenAvatars } from '../components/AvatarPicker';
@@ -45,6 +46,7 @@ import { FamilyClaimCard, useFamily, useMemberNameOf } from '../components/Famil
 import { memberName, useLang, useT } from '../i18n';
 import prof from '../i18n/profile';
 import errors from '../i18n/errors';
+import reg from '../i18n/registration';
 
 export default function ProfilePage() {
   const { session, ready } = useAuth();
@@ -397,6 +399,7 @@ function ElfTab() {
   const [avatar, setAvatar] = useState<AvatarValue>(null);
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const { taken, reload: reloadTaken } = useTakenAvatars();
   const t = useT(prof);
 
@@ -435,10 +438,21 @@ function ElfTab() {
           </div>
         )}
       </div>
-      <label className="field">
-        <span className="field-label">{t.username}</span>
-        <input value={account?.elf_name || ''} readOnly />
-      </label>
+      <div className="field">
+        <label className="field-label" htmlFor="my-elf-name">
+          {t.username}
+        </label>
+        <span className="pw-row">
+          <input id="my-elf-name" value={account?.elf_name || ''} readOnly />
+          {account?.elf_id && !account.elf_name_changed && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenameOpen(true)}>
+              {t.changeElfName}
+            </button>
+          )}
+        </span>
+        {account?.elf_name_changed && <span className="hint">{t.elfNameChangedNote}</span>}
+      </div>
+      <ElfRenameModal open={renameOpen} onClose={() => setRenameOpen(false)} />
       <label className="field">
         <span className="field-label">{t.password}</span>
         <span className="pw-row">
@@ -450,6 +464,115 @@ function ElfTab() {
       </label>
       <p className="hint">{t.askAdmin}</p>
     </div>
+  );
+}
+
+const MAX_ELF_NAME = 20;
+
+/** Vienreizēja rūķa vārda maiņa */
+function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { account, refreshAccount } = useAuth();
+  const { toast } = useUi();
+  const t = useT(prof);
+  const tr = useT(reg);
+  const te = useT(errors);
+  const [name, setName] = useState('');
+  const [state, setState] = useState<'idle' | 'checking' | 'free' | 'taken' | 'same' | 'error'>('idle');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setName('');
+      setErr('');
+      setState('idle');
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const n = cleanElfName(name);
+    if (!n) {
+      setState('idle');
+      return;
+    }
+    if (n.toLowerCase() === (account?.elf_name || '').normalize('NFC').toLowerCase()) {
+      setState('same');
+      return;
+    }
+    setState('checking');
+    const tm = setTimeout(async () => {
+      const { data, error } = await supabase.rpc('elf_name_taken', { p_name: n });
+      if (error) setState('error');
+      else setState(data ? 'taken' : 'free');
+    }, 450);
+    return () => clearTimeout(tm);
+  }, [name, account?.elf_name]);
+
+  const submit = async () => {
+    if (state !== 'free' || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const newName = await changeMyElfName(cleanElfName(name));
+      // sesija paliek; atjaunojam to, lai tajā būtu jaunie pieslēgšanās dati
+      await supabase.auth.refreshSession().catch(() => undefined);
+      await refreshAccount();
+      notifyDataChanged();
+      onClose();
+      toast(t.elfNameChangedToast(newName));
+    } catch (e) {
+      setErr(errorText(e));
+      await refreshAccount();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title={t.changeElfNameTitle}>
+      <label className="field">
+        <span className="field-label">{t.newElfName}</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value.slice(0, MAX_ELF_NAME))}
+          maxLength={MAX_ELF_NAME}
+          placeholder={tr.elfNamePh}
+          aria-describedby="rename-state"
+          autoComplete="off"
+          data-autofocus
+          onKeyDown={(e) => e.key === 'Enter' && void submit()}
+        />
+        <span className="hint">{tr.elfNameHint}</span>
+        <span id="rename-state" className="field-row">
+          <span className={'name-state ' + (state === 'same' ? 'taken' : state)}>
+            {state === 'checking' && tr.stChecking}
+            {state === 'free' && tr.stFree}
+            {state === 'taken' && tr.stTaken}
+            {state === 'same' && '✗ ' + te.elfNameSame}
+            {state === 'error' && tr.stError}
+          </span>
+          <span className="counter">
+            {name.length}/{MAX_ELF_NAME}
+          </span>
+        </span>
+      </label>
+      <p className="notice warn" role="note">
+        ⚠️ {t.changeElfNameWarn}
+      </p>
+      {err && (
+        <p className="form-error" role="alert">
+          {err}
+        </p>
+      )}
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>
+          {t.cancel}
+        </button>
+        <button className="btn btn-gold" onClick={() => void submit()} disabled={state !== 'free' || busy}>
+          {busy ? t.saving : t.changeElfNameConfirm}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

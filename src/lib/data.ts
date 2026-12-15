@@ -48,6 +48,7 @@ export interface Account {
   elf_name: string | null;
   avatar_url: string | null;
   password_plain: string | null;
+  elf_name_changed?: boolean | null;
 }
 
 export interface ShoppingItem {
@@ -112,6 +113,11 @@ export function errorText(err: unknown): string {
   if (/elves_avatar_unique/.test(msg)) return e.avatarTaken;
   if (/elves_avatar_preset|INVALID_AVATAR/.test(msg)) return e.avatarInvalid;
   if (/family_members_name_unique/.test(msg)) return e.nameExists;
+  if (/ELF_NAME_ALREADY_CHANGED/.test(msg)) return e.elfNameChanged;
+  if (/ELF_NAME_TAKEN|elves_elf_name_unique/.test(msg)) return e.elfTaken;
+  if (/ELF_NAME_SAME/.test(msg)) return e.elfNameSame;
+  if (/ELF_NAME_LENGTH/.test(msg)) return e.elfNameLength;
+  if (/ELF_EMAIL_MISMATCH|NO_ELF/.test(msg)) return e.elfNameUnavailable;
   if (code === '23505') return e.duplicate;
   if (/GIFT_LIMIT/.test(msg)) return e.giftLimit;
   if (/NOT_ADMIN/.test(msg)) return e.notAdmin;
@@ -158,6 +164,13 @@ export async function fetchMyAccount(): Promise<Account | null> {
   if (error) throw error;
   const row = (data as Account[] | null)?.[0];
   return row ? nfc(row) : null;
+}
+
+/** Vienreizēja rūķa vārda maiņa (reizē mainās arī pieslēgšanās dati) */
+export async function changeMyElfName(name: string): Promise<string> {
+  const { data, error } = await supabase.rpc('change_my_elf_name', { p_new_name: name });
+  if (error) throw error;
+  return String(data);
 }
 
 export async function fetchMyGifts(userId: string): Promise<Gift[]> {

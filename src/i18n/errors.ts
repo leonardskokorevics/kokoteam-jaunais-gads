@@ -20,6 +20,10 @@ const lv = {
   forbidden: 'Tev nav atļaujas to darīt.',
   session: 'Sesija beigusies. Lūdzu, pieslēdzies vēlreiz.',
   generic: 'Kaut kas nogāja greizi: ',
+  elfNameChanged: 'Rūķa vārdu var mainīt tikai vienu reizi, un tas jau ir nomainīts.',
+  elfNameSame: 'Tas ir tavs pašreizējais vārds. Izdomā citu!',
+  elfNameLength: 'Rūķa vārdam jābūt no 1 līdz 20 rakstu zīmēm.',
+  elfNameUnavailable: 'Šim kontam vārdu nevar nomainīt automātiski. Prasi administratoram.',
 };
 const ru: typeof lv = {
   network: 'Не удалось связаться с сервером. Проверь интернет и попробуй ещё раз.',
@@ -40,6 +44,10 @@ const ru: typeof lv = {
   forbidden: 'У тебя нет прав на это действие.',
   session: 'Сеанс истёк. Пожалуйста, войди снова.',
   generic: 'Что-то пошло не так: ',
+  elfNameChanged: 'Имя эльфа можно изменить только один раз, и оно уже изменено.',
+  elfNameSame: 'Это твоё нынешнее имя. Придумай другое!',
+  elfNameLength: 'Имя эльфа должно быть от 1 до 20 символов.',
+  elfNameUnavailable: 'Для этого аккаунта имя нельзя изменить автоматически. Обратись к администратору.',
 };
 const dict: Dict<typeof lv> = { lv, ru };
 export default dict;

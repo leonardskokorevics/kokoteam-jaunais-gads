@@ -325,15 +325,19 @@ as $$
 $$;
 
 -- Mana konta informācija (tikai sev)
+alter table public.elves add column if not exists elf_name_changed_at timestamptz;
+drop function if exists public.get_my_account();
 create or replace function public.get_my_account()
 returns table (
   user_id uuid, real_name text, is_admin boolean,
-  elf_id uuid, elf_name text, avatar_url text, password_plain text
+  elf_id uuid, elf_name text, avatar_url text, password_plain text,
+  elf_name_changed boolean
 )
 language sql stable security definer
 set search_path = ''
 as $$
-  select p.id, p.real_name, p.is_admin, e.id, e.elf_name, e.avatar_url, c.password_plain
+  select p.id, p.real_name, p.is_admin, e.id, e.elf_name, e.avatar_url, c.password_plain,
+         e.elf_name_changed_at is not null
   from public.profiles p
   left join public.elves e on e.user_id = p.id
   left join public.private_credentials c on c.user_id = p.id
@@ -941,6 +945,66 @@ begin
 end $$;
 revoke execute on function public.admin_set_member_ru(uuid, text) from public, anon;
 grant execute on function public.admin_set_member_ru(uuid, text) to authenticated;
+
+-- =====================================================================
+--  5. KĀRTA: RŪĶA VĀRDA MAIŅA (vienu reizi)
+-- =====================================================================
+-- Sintētiskais e-pasts no rūķa vārda — tieši tāpat kā lapā (src/lib/auth.ts):
+-- 'r' + pirmās 40 hex zīmes no SHA-256(NFC, atstarpes sakārtotas, mazie burti)
+create or replace function public.elf_email(p_name text)
+returns text language sql immutable set search_path = ''
+as $$
+  select 'r' || left(encode(sha256(convert_to(
+           lower(regexp_replace(btrim(normalize(coalesce(p_name, ''), NFC)), '\s+', ' ', 'g')), 'UTF8')), 'hex'), 40)
+         || '@rukis.kokoteam.app';
+$$;
+revoke execute on function public.elf_email(text) from public, anon, authenticated;
+
+-- Lietotājs pats vienu reizi nomaina savu rūķa vārdu.
+-- Reizē nomaina arī pieslēgšanās e-pastu, lai var ieiet ar jauno vārdu un veco paroli.
+create or replace function public.change_my_elf_name(p_new_name text)
+returns text
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_elf   public.elves%rowtype;
+  v_name  text := public.nfc(regexp_replace(btrim(coalesce(p_new_name, '')), '\s+', ' ', 'g'));
+  v_old_email text;
+  v_new_email text;
+begin
+  if v_uid is null then raise exception 'NOT_AUTHENTICATED'; end if;
+  select * into v_elf from public.elves where user_id = v_uid for update;
+  if not found then raise exception 'NO_ELF'; end if;
+  if v_elf.elf_name_changed_at is not null then raise exception 'ELF_NAME_ALREADY_CHANGED'; end if;
+  if char_length(v_name) < 1 or char_length(v_name) > 20 then raise exception 'ELF_NAME_LENGTH'; end if;
+  if public.normalize_elf_name(v_name) = public.normalize_elf_name(v_elf.elf_name) then raise exception 'ELF_NAME_SAME'; end if;
+  if exists (select 1 from public.elves e where e.id <> v_elf.id
+               and public.normalize_elf_name(e.elf_name) = public.normalize_elf_name(v_name)) then
+    raise exception 'ELF_NAME_TAKEN';
+  end if;
+
+  -- drošības pārbaude: vecajam vārdam jādod tieši šī lietotāja pašreizējais e-pasts,
+  -- citādi (piem., atšķirīga burtu pārveide) neko nemainām
+  select u.email into v_old_email from auth.users u where u.id = v_uid;
+  if v_old_email is distinct from public.elf_email(v_elf.elf_name) then raise exception 'ELF_EMAIL_MISMATCH'; end if;
+  v_new_email := public.elf_email(v_name);
+  if exists (select 1 from auth.users u where u.email = v_new_email and u.id <> v_uid) then
+    raise exception 'ELF_NAME_TAKEN';
+  end if;
+
+  update public.elves set elf_name = v_name, elf_name_changed_at = now() where id = v_elf.id;
+  update auth.users set email = v_new_email, updated_at = now() where id = v_uid;
+  update auth.identities
+     set identity_data = jsonb_set(coalesce(identity_data, '{}'::jsonb), '{email}', to_jsonb(v_new_email)),
+         updated_at = now()
+   where user_id = v_uid and provider = 'email';
+  return v_name;
+end;
+$$;
+revoke execute on function public.change_my_elf_name(text) from public, anon;
+grant execute on function public.change_my_elf_name(text) to authenticated;
 
 -- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
 notify pgrst, 'reload schema';
