@@ -442,14 +442,14 @@ function ElfTab() {
         <label className="field-label" htmlFor="my-elf-name">
           {t.username}
         </label>
-        <span className="pw-row">
-          <input id="my-elf-name" value={account?.elf_name || ''} readOnly />
-          {account?.elf_id && !account.elf_name_changed && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenameOpen(true)}>
-              {t.changeElfName}
+        <input id="my-elf-name" value={account?.elf_name || ''} readOnly />
+        {account?.elf_id && !account.elf_name_changed && (
+          <span>
+            <button type="button" className="btn btn-ghost btn-sm rename-btn" onClick={() => setRenameOpen(true)}>
+              ✏️ {t.changeElfName}
             </button>
-          )}
-        </span>
+          </span>
+        )}
         {account?.elf_name_changed && <span className="hint">{t.elfNameChangedNote}</span>}
       </div>
       <ElfRenameModal open={renameOpen} onClose={() => setRenameOpen(false)} />

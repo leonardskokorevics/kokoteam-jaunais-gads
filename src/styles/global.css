@@ -3166,3 +3166,8 @@ input[readonly] {
   min-width: 180px;
   margin: 0;
 }
+
+/* rūķa vārda maiņas poga profilā */
+.rename-btn {
+  margin-top: 8px;
+}
