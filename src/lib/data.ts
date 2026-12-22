@@ -166,6 +166,13 @@ export async function fetchMyAccount(): Promise<Account | null> {
   return row ? nfc(row) : null;
 }
 
+/** Administrators maina jebkura lietotāja rūķa vārdu (un pieslēgšanās datus) */
+export async function adminSetElfName(userId: string, name: string): Promise<string> {
+  const { data, error } = await supabase.rpc('admin_set_elf_name', { p_user_id: userId, p_new_name: name });
+  if (error) throw error;
+  return String(data);
+}
+
 /** Vienreizēja rūķa vārda maiņa (reizē mainās arī pieslēgšanās dati) */
 export async function changeMyElfName(name: string): Promise<string> {
   const { data, error } = await supabase.rpc('change_my_elf_name', { p_new_name: name });

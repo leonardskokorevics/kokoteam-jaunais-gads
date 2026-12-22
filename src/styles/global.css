@@ -3171,3 +3171,15 @@ input[readonly] {
 .rename-btn {
   margin-top: 8px;
 }
+
+/* profila cilnes telefonā pārnesas jaunā rindā (lai "Administrators" vienmēr redzams) */
+@media (max-width: 760px) {
+  .tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 22px;
+  }
+  .tab {
+    padding: 8px 14px;
+  }
+}

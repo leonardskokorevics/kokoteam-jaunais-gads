@@ -34,6 +34,7 @@ import {
   fetchBoard,
   fetchFamily,
   changeMyElfName,
+  adminSetElfName,
 } from '../lib/data';
 import { GiftEditor } from '../components/GiftEditor';
 import { AvatarPicker, AvatarValue, useTakenAvatars } from '../components/AvatarPicker';
@@ -470,7 +471,18 @@ function ElfTab() {
 const MAX_ELF_NAME = 20;
 
 /** Vienreizēja rūķa vārda maiņa */
-function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ElfRenameModal({
+  open,
+  onClose,
+  target,
+  onDone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** administratora režīms: kura lietotāja vārdu maina */
+  target?: { user_id: string; elf_name: string; who: string } | null;
+  onDone?: () => void;
+}) {
   const { account, refreshAccount } = useAuth();
   const { toast } = useUi();
   const t = useT(prof);
@@ -495,8 +507,13 @@ function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void 
       setState('idle');
       return;
     }
-    if (n.toLowerCase() === (account?.elf_name || '').normalize('NFC').toLowerCase()) {
+    const cur = (target ? target.elf_name : account?.elf_name || '').normalize('NFC');
+    if (n === cur || (!target && n.toLowerCase() === cur.toLowerCase())) {
       setState('same');
+      return;
+    }
+    if (target && n.toLowerCase() === cur.toLowerCase()) {
+      setState('free'); // tikai lielie/mazie burti
       return;
     }
     setState('checking');
@@ -506,20 +523,22 @@ function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void 
       else setState(data ? 'taken' : 'free');
     }, 450);
     return () => clearTimeout(tm);
-  }, [name, account?.elf_name]);
+  }, [name, account?.elf_name, target]);
 
   const submit = async () => {
     if (state !== 'free' || busy) return;
     setBusy(true);
     setErr('');
     try {
-      const newName = await changeMyElfName(cleanElfName(name));
+      const isSelf = !target || target.user_id === account?.user_id;
+      const newName = target ? await adminSetElfName(target.user_id, cleanElfName(name)) : await changeMyElfName(cleanElfName(name));
       // sesija paliek; atjaunojam to, lai tajā būtu jaunie pieslēgšanās dati
-      await supabase.auth.refreshSession().catch(() => undefined);
+      if (isSelf) await supabase.auth.refreshSession().catch(() => undefined);
       await refreshAccount();
       notifyDataChanged();
+      onDone?.();
       onClose();
-      toast(t.elfNameChangedToast(newName));
+      toast(target ? t.renameUserDone(target.who, newName) : t.elfNameChangedToast(newName));
     } catch (e) {
       setErr(errorText(e));
       await refreshAccount();
@@ -529,7 +548,7 @@ function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void 
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t.changeElfNameTitle}>
+    <Modal open={open} onClose={onClose} title={target ? t.renameUserTitle(target.who) : t.changeElfNameTitle}>
       <label className="field">
         <span className="field-label">{t.newElfName}</span>
         <input
@@ -557,7 +576,7 @@ function ElfRenameModal({ open, onClose }: { open: boolean; onClose: () => void 
         </span>
       </label>
       <p className="notice warn" role="note">
-        ⚠️ {t.changeElfNameWarn}
+        ⚠️ {target ? t.renameUserWarn : t.changeElfNameWarn}
       </p>
       {err && (
         <p className="form-error" role="alert">
@@ -587,6 +606,7 @@ function AdminTab() {
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [elves, setElves] = useState<Elf[]>([]);
   const [resetFor, setResetFor] = useState<AdminUser | null>(null);
+  const [renameFor, setRenameFor] = useState<AdminUser | null>(null);
   const [newPw, setNewPw] = useState('');
   const [error, setError] = useState('');
   const uid = session!.user.id;
@@ -683,6 +703,11 @@ function AdminTab() {
                 </div>
               </div>
               <div className="au-actions">
+                {u.elf_name && (
+                  <button className="btn btn-ghost btn-xs" onClick={() => setRenameFor(u)}>
+                    {t.renameUser}
+                  </button>
+                )}
                 <button className="btn btn-ghost btn-xs" onClick={() => { setResetFor(u); setNewPw(''); }}>
                   {t.resetPw}
                 </button>
@@ -729,6 +754,12 @@ function AdminTab() {
           {!wishes.length && <li className="muted">{t.noWishes}</li>}
         </ul>
       </div>
+      <ElfRenameModal
+        open={!!renameFor}
+        onClose={() => setRenameFor(null)}
+        target={renameFor ? { user_id: renameFor.user_id, elf_name: renameFor.elf_name || '', who: nameOf(renameFor.user_id, renameFor.member_name || renameFor.real_name || '') } : null}
+        onDone={() => void load()}
+      />
       <Modal open={!!resetFor} onClose={() => setResetFor(null)} title={t.newPwTitle(resetFor ? nameOf(resetFor.user_id, resetFor.real_name || '') : '')}>
         <label className="field">
           <span className="field-label">{t.newPw}</span>

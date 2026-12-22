@@ -1006,6 +1006,59 @@ $$;
 revoke execute on function public.change_my_elf_name(text) from public, anon;
 grant execute on function public.change_my_elf_name(text) to authenticated;
 
+-- =====================================================================
+--  6. KĀRTA: ADMINISTRATORS MAINA RŪĶA VĀRDU (jebkurā brīdī)
+-- =====================================================================
+-- Ģimenes vārdam "Leonards" piesaistītais konts ir administrators
+update public.profiles set is_admin = true
+ where id = (select user_id from public.family_members where display_name = 'Leonards')
+   and is_admin is distinct from true;
+
+-- Administrators nomaina jebkura lietotāja rūķa vārdu un reizē pieslēgšanās e-pastu
+-- (lietotājs turpmāk ieiet ar jauno vārdu un to pašu paroli). Nav skaita ierobežojuma.
+create or replace function public.admin_set_elf_name(p_user_id uuid, p_new_name text)
+returns text
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_elf   public.elves%rowtype;
+  v_name  text := public.nfc(regexp_replace(btrim(coalesce(p_new_name, '')), '\s+', ' ', 'g'));
+  v_old_email text;
+  v_new_email text;
+begin
+  if not public.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  select * into v_elf from public.elves where user_id = p_user_id for update;
+  if not found then raise exception 'NO_ELF'; end if;
+  if char_length(v_name) < 1 or char_length(v_name) > 20 then raise exception 'ELF_NAME_LENGTH'; end if;
+  if public.normalize_elf_name(v_name) = public.normalize_elf_name(v_elf.elf_name) then
+    if v_name = v_elf.elf_name then raise exception 'ELF_NAME_SAME'; end if;
+    -- tikai lielie/mazie burti: e-pasts nemainās
+    update public.elves set elf_name = v_name where id = v_elf.id;
+    return v_name;
+  end if;
+  if exists (select 1 from public.elves e where e.id <> v_elf.id
+               and public.normalize_elf_name(e.elf_name) = public.normalize_elf_name(v_name)) then
+    raise exception 'ELF_NAME_TAKEN';
+  end if;
+  select u.email into v_old_email from auth.users u where u.id = p_user_id;
+  if v_old_email is distinct from public.elf_email(v_elf.elf_name) then raise exception 'ELF_EMAIL_MISMATCH'; end if;
+  v_new_email := public.elf_email(v_name);
+  if exists (select 1 from auth.users u where u.email = v_new_email and u.id <> p_user_id) then
+    raise exception 'ELF_NAME_TAKEN';
+  end if;
+  update public.elves set elf_name = v_name where id = v_elf.id;
+  update auth.users set email = v_new_email, updated_at = now() where id = p_user_id;
+  update auth.identities
+     set identity_data = jsonb_set(coalesce(identity_data, '{}'::jsonb), '{email}', to_jsonb(v_new_email)),
+         updated_at = now()
+   where user_id = p_user_id and provider = 'email';
+  return v_name;
+end;
+$$;
+revoke execute on function public.admin_set_elf_name(uuid, text) from public, anon;
+grant execute on function public.admin_set_elf_name(uuid, text) to authenticated;
+
 -- PostgREST uzreiz ielādē jaunās tabulas un funkcijas
 notify pgrst, 'reload schema';
 
